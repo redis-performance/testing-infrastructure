@@ -124,6 +124,10 @@ bucket: `state/` (sign-ins and page events), `summary/` (the executive summary, 
 page says what is recorded. The instance role may write only those prefixes and the `candidates/`
 parameters. `site/` is copied from S3 every 5 minutes; a change to it doesn't replace the instance.
 
+The API also publishes the current candidates' htpasswd lines (no keys) in the parameter
+`shared/candidate-users`, which the profile server (`ultra-pyroscope-us-east-1`) reads together with
+`htpasswd/admin`: there a candidate has a private tenant named after their user, and a manager reads any.
+
 Create the API keys yourself, one per candidate and provider, each with a spend cap, and delete them at
 the provider when the candidate is done: removing a candidate here hides the keys but does not revoke
 them. The keys are readable by anyone who has that candidate's password.

@@ -136,7 +136,7 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
       <li><label class="pennant"><input type="checkbox" id="flag-2"><span>F2</span></label>
         <div><h3>Know your noise</h3><p>Run the same binary against itself and state the noise floor of your machine, today. On a laptop it can be 10% or more. That is a finding, not a failure.</p><p class="proof">Proof: the A/A runs, the floor as a percentage, the core you pinned to and what else was running.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-3"><span>F3</span></label>
-        <div><h3>Read the profile</h3><p>Collect a sampling profile or a top-down breakdown for one benchmark row and compare it with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. If your machine refuses hardware counters, record the command, the error and the setting, and work from the reference.</p><p class="proof">Proof: your numbers beside ours, and one sentence on what they tell you to try.</p></div></li>
+        <div><h3>Read the profile</h3><p>Collect a sampling profile or a top-down breakdown for one benchmark row and compare it with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. If your machine refuses hardware counters, record the command, the error and the setting, and work from the reference. With a capture of your own, push it to the profile server and diff it against ours there.</p><p class="proof">Proof: your numbers beside ours, and one sentence on what they tell you to try.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-4"><span>F4</span></label>
         <div><h3>Plant it on the shared server</h3><p>Push one top-down run to the shared server, labelled <code>experiment=&lt;your experiment id&gt;</code>, and find our baseline runs there. No counters on your machine? Query our runs and record "not pushed" with the reason: that takes the flag too.</p><p class="proof">Proof: the run id, or the query you ran and why you could not push.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-5"><span>F5</span></label>
@@ -147,7 +147,7 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
 
   <section aria-labelledby="h-kit">
     <h2 id="h-kit">Your kit</h2>
-    <p>You were sent one user name and one password. They are your login here and on the shared top-down server, where your runs are filed under your name. Sign in first: the commands further down are then complete.</p>
+    <p>You were sent one user name and one password. They are your login here, on the shared top-down server, where your runs are filed under your name, and on the profile server, where your profiles are private to you. Sign in first: the commands further down are then complete.</p>
     <form class="signin" id="signin-form" autocomplete="off">
       <label>User <input type="text" id="signin-user" name="user" placeholder="c-yourname" autocapitalize="none" spellcheck="false" required></label>
       <label>Password <input type="password" id="signin-password" name="password" required></label>
@@ -159,7 +159,7 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
         <h3>Behind your login</h3>
         <ul>
           <li>An OpenAI API key of your own, for Codex. It has a spend cap and stops working when your week ends.</li>
-          <li>Your user on the shared top-down server.</li>
+          <li>Your user on our two servers: top-down breakdowns and sampling profiles.</li>
         </ul>
         <p class="muted">Keep all of it out of the repository, your commits and anything you publish. Before you hand in the transcript, check that no key is in it.</p>
         <p class="muted"><strong>What we record:</strong> when you sign in here and which commands you copy from this page. The hiring team sees it, next to your summary and uploads. Nothing on your machine is tracked.</p>
@@ -193,7 +193,8 @@ sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
 
   <section aria-labelledby="h-connect">
     <h2 id="h-connect">Connect your agent</h2>
-    <p>Three MCP servers do the work. <code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is our server, where the baseline runs are and where you push yours.</p>
+    <p>Four MCP servers do the work. <code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is our server for those breakdowns, where the baseline runs are and where you push yours. <code>pyroscope</code> is our server for sampling profiles: push yours, then query and diff them.</p>
+    <p class="muted"><strong>Your profiles are private.</strong> On the profile server you have a space of your own, named after your user. Only you and the hiring team can read it. The same login can read, but not change, our reference profiles for your workspace.</p>
     <div class="pick" role="group" aria-label="Agent">
       <button type="button" id="agent-codex" data-agent="codex" aria-pressed="true">Codex</button>
       <button type="button" id="agent-claude" data-agent="claude" aria-pressed="false" hidden>Claude Code</button>
@@ -208,6 +209,10 @@ cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
 TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>
 TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
 TOPDOWN_SHARED_PASSWORD=<span class="c" data-fill="password">&lt;password&gt;</span>
+PYROSCOPE_URL=https://pyroscope.cto.redislabs.com
+PYROSCOPE_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
+PYROSCOPE_PASSWORD=<span class="c" data-fill="password">&lt;password&gt;</span>
+PYROSCOPE_TENANT=<span class="c" data-fill="user">&lt;user&gt;</span>
 EOF
 chmod 600 ~/.config/perf-agent-workspace/mcp.env
 claude                <span class="c"># approve the project servers</span></pre></div>
@@ -230,6 +235,10 @@ cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
 TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>
 TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
 TOPDOWN_SHARED_PASSWORD=<span class="c" data-fill="password">&lt;password&gt;</span>
+PYROSCOPE_URL=https://pyroscope.cto.redislabs.com
+PYROSCOPE_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
+PYROSCOPE_PASSWORD=<span class="c" data-fill="password">&lt;password&gt;</span>
+PYROSCOPE_TENANT=<span class="c" data-fill="user">&lt;user&gt;</span>
 EOF
 chmod 600 ~/.config/perf-agent-workspace/mcp.env
 codex                 <span class="c"># trust the project</span></pre></div>
@@ -248,8 +257,8 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     </div>
 
     <ul>
-      <li><strong>Check the servers without an agent:</strong> in a clone, <code>scripts/mcp-serve.sh check</code> prints the versions and what is configured, and <code>scripts/topdown_shared.py status</code> should say <code>reachable: true</code>.</li>
-      <li><strong>A fourth server, <code>pyroscope</code>,</strong> is listed in our workspaces and says "not configured". Our profile server is not reachable from outside; work from local folded files as the guide shows.</li>
+      <li><strong>Check the servers without an agent:</strong> in a clone, <code>scripts/mcp-serve.sh check</code> prints the versions and what is configured, and <code>scripts/topdown_shared.py status</code> and <code>scripts/pyroscope.py status</code> should both say reachable.</li>
+<li><strong>Profiles:</strong> <code>scripts/pyroscope.py status</code> should say reachable. Pushes always go to your private space. To read our reference profiles, run a command with <code>PYROSCOPE_TENANT=<span data-fill="workspace">&lt;your workspace: hdr, ffc or tdigest&gt;</span></code> in front; without it you read your own. The <code>pyroscope</code> server is part of our workspaces only, so there is no add command for it.</li>
       <li><strong>If a server is missing:</strong> a server of your own with the same name hides the project's. Remove or rename yours for the exercise.</li>
       <li><strong>The password in these commands</strong> lands in your shell history and your agent's settings file. Keep both off anything you hand in.</li>
     </ul>

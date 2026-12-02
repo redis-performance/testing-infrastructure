@@ -41,8 +41,12 @@ data "aws_iam_policy_document" "server" {
   }
   # A manager adds, changes and removes candidates from the manage page.
   statement {
-    actions   = ["ssm:PutParameter", "ssm:DeleteParameter"]
-    resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/candidates/*"]
+    actions = ["ssm:PutParameter", "ssm:DeleteParameter"]
+    resources = [
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/candidates/*",
+      # The candidates' htpasswd lines, published for the profile server (ultra-pyroscope-us-east-1).
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/shared/*",
+    ]
   }
   statement {
     actions = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]

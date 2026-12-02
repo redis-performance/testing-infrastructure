@@ -22,6 +22,7 @@ import re
 import secrets
 import subprocess
 import threading
+import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import boto3
@@ -30,6 +31,8 @@ from botocore.exceptions import ClientError
 REGION = os.environ['REGION']
 BUCKET = os.environ['SITE_BUCKET']
 PREFIX = os.environ['SSM_PREFIX'].rstrip('/') + '/candidates/'
+# The candidates' htpasswd lines, for the profile server: it reads this one parameter, never the keys.
+SHARED_USERS = os.environ['SSM_PREFIX'].rstrip('/') + '/shared/candidate-users'
 TENANTS = os.environ.get('TENANTS', '').strip('"').split()
 ME_DIR = os.environ.get('CTF_ME_DIR', '/var/www/ctf/me')
 STATE_DIR = os.environ.get('CTF_STATE_DIR', '/var/lib/ctf')
@@ -48,6 +51,7 @@ ID = re.compile(r'[a-z][a-z0-9]{2,15}')
 EMAIL = re.compile(r'[^@\s"<>]{1,64}@[^@\s"<>]{1,180}')
 DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
 KEY = re.compile(r'[A-Za-z0-9_-]{20,400}')
+HASH = re.compile(r'\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}')
 FILENAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}')
 EVENT_TYPES = {'copy', 'agent', 'workspace', 'flag'}
 DETAIL = re.compile(r'[\w .:/()+-]{0,80}')
@@ -145,6 +149,33 @@ def crypt_sha512(password):
     return p.stdout.strip()
 
 
+def publish_users():
+    """Write the current candidates' htpasswd lines where the profile server reads them."""
+    today = now()[:10]
+    lines = sorted('c-%s:%s' % (cid, v['htpasswd']) for cid, v in candidate_parameters().items()
+                   if isinstance(v.get('htpasswd'), str) and HASH.fullmatch(v['htpasswd'])
+                   and isinstance(v.get('expires'), str) and DATE.fullmatch(v['expires']) and v['expires'] >= today)
+    if lines:
+        ssm.put_parameter(Name=SHARED_USERS, Value='\n'.join(lines), Type='SecureString', Overwrite=True,
+                          Tier='Intelligent-Tiering')
+    else:
+        try:
+            ssm.delete_parameter(Name=SHARED_USERS)
+        except ClientError as e:
+            if e.response['Error']['Code'] != 'ParameterNotFound':
+                raise
+
+
+def publish_users_forever():
+    """At start and every hour: also drops a candidate whose login expired."""
+    while True:
+        try:
+            publish_users()
+        except Exception as e:
+            print('ctf: publishing the candidate users failed: %s' % type(e).__name__, flush=True)
+        time.sleep(3600)
+
+
 def reload_credentials():
     """systemd watches this file and reloads the nginx users and the candidates' key files."""
     with open(os.path.join(STATE_DIR, 'reload'), 'w') as f:
@@ -178,6 +209,7 @@ def save_candidate(body):
         password = secrets.token_urlsafe(24)
         value['htpasswd'] = crypt_sha512(password)
     ssm.put_parameter(Name=PREFIX + cid, Value=json.dumps(value), Type='SecureString', Overwrite=True)
+    publish_users()
     reload_credentials()
     return {'id': cid, 'user': 'c-' + cid, 'created': current is None, 'password': password}
 
@@ -355,6 +387,7 @@ class Handler(BaseHTTPRequestHandler):
             except ClientError as e:
                 if e.response['Error']['Code'] != 'ParameterNotFound':
                     raise
+            publish_users()
             reload_credentials()
             return self.send(200, {'ok': True})
         m = re.fullmatch(r'admin/summary/([a-z][a-z0-9]{2,15})', route)
@@ -374,4 +407,5 @@ if __name__ == '__main__':
     os.makedirs(os.path.join(STATE_DIR, 'spool'), exist_ok=True)
     for leftover in os.listdir(os.path.join(STATE_DIR, 'spool')):
         os.unlink(os.path.join(STATE_DIR, 'spool', leftover))
+    threading.Thread(target=publish_users_forever, daemon=True).start()
     ThreadingHTTPServer(('127.0.0.1', PORT), Handler).serve_forever()
