@@ -21,3 +21,37 @@ resource "aws_s3_object" "site_index" {
   etag         = filemd5("${path.module}/site/index.html")
   content_type = "text/html; charset=utf-8"
 }
+
+resource "aws_s3_object" "site_manage" {
+  bucket       = aws_s3_bucket.site.id
+  key          = "manage.html"
+  source       = "${path.module}/site/manage.html"
+  etag         = filemd5("${path.module}/site/manage.html")
+  content_type = "text/html; charset=utf-8"
+}
+
+resource "aws_s3_object" "site_app" {
+  bucket       = aws_s3_bucket.site.id
+  key          = "app.py"
+  source       = "${path.module}/site/app.py"
+  etag         = filemd5("${path.module}/site/app.py")
+  content_type = "text/x-python"
+}
+
+# What candidates upload is kept for 90 days.
+resource "aws_s3_bucket_lifecycle_configuration" "site" {
+  bucket = aws_s3_bucket.site.id
+  rule {
+    id     = "uploads"
+    status = "Enabled"
+    filter { prefix = "uploads/" }
+    expiration { days = 90 }
+  }
+}
+
+resource "aws_s3_bucket_server_side_encryption_configuration" "site" {
+  bucket = aws_s3_bucket.site.id
+  rule {
+    apply_server_side_encryption_by_default { sse_algorithm = "AES256" }
+  }
+}

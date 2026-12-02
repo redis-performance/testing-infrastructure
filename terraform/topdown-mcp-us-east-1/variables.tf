@@ -106,3 +106,8 @@ variable "alarm_email" {
 variable "log_retention_days" {
   default = 30
 }
+
+variable "boto3_version" {
+  description = "boto3 release the exercise API runs with"
+  default     = "1.35.99"
+}

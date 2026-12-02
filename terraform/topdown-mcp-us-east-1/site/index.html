@@ -78,6 +78,19 @@ a { color: inherit; text-underline-offset: 3px; }
 .signin p { flex: 1 1 100%; min-width: 0; }
 .term .c.filled { color: var(--code-ink); }
 .agent { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
+.editor textarea, .preview { min-height: 18rem; min-width: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; }
+.editor textarea { font: 0.88rem/1.6 var(--mono); color: var(--ink); background: var(--surface); resize: vertical; width: 100%; }
+.preview { background: var(--bg); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.6rem; }
+.preview h2, .preview h3, .preview h4, .preview h5 { font-size: 1.05rem; font-weight: 600; letter-spacing: 0; }
+.preview h2 { font-size: 1.3rem; }
+.preview pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 0.75rem; border-radius: 8px; overflow-x: auto; font: 0.82rem/1.5 var(--mono); }
+.preview blockquote { margin: 0; padding-left: 0.9rem; border-left: 3px solid var(--line); color: var(--muted); }
+.preview hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.act { font: 600 0.9rem var(--body); color: var(--mark-ink); background: var(--mark); border: 0; border-radius: 999px; padding: 0.6rem 1.1rem; cursor: pointer; }
+.act:disabled, .signin button:disabled { opacity: 0.45; cursor: not-allowed; }
+.actions input[type="file"] { font: 0.85rem var(--body); color: var(--ink); max-width: 100%; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2.5rem; }
 .cols > div { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
 .wrap { overflow-x: auto; }
@@ -138,17 +151,18 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
     <form class="signin" id="signin-form" autocomplete="off">
       <label>User <input type="text" id="signin-user" name="user" placeholder="c-yourname" autocapitalize="none" spellcheck="false" required></label>
       <label>Password <input type="password" id="signin-password" name="password" required></label>
-      <button type="submit" id="signin">Load my keys</button>
-      <p class="muted" id="signin-msg" aria-live="polite">Your keys, user name and password are then filled into every command on this page, ready to copy. They stay in this tab and are gone when you close it.</p>
+      <button type="submit" id="signin">Sign in</button>
+      <p class="muted" id="signin-msg" aria-live="polite">Your API key, user name and password are then filled into every command on this page, ready to copy. They stay in this tab and are gone when you close it.</p>
     </form>
     <div class="cols">
       <div>
         <h3>Behind your login</h3>
         <ul>
-          <li>Two API keys of your own, one for Anthropic and one for OpenAI. Each has a spend cap and stops working when your week ends.</li>
+          <li>An OpenAI API key of your own, for Codex. It has a spend cap and stops working when your week ends.</li>
           <li>Your user on the shared top-down server.</li>
         </ul>
         <p class="muted">Keep all of it out of the repository, your commits and anything you publish. Before you hand in the transcript, check that no key is in it.</p>
+        <p class="muted"><strong>What we record:</strong> when you sign in here and which commands you copy from this page. The hiring team sees it, next to your summary and uploads. Nothing on your machine is tracked.</p>
       </div>
       <div>
         <h3>Already in the workspace</h3>
@@ -181,13 +195,14 @@ sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
     <h2 id="h-connect">Connect your agent</h2>
     <p>Three MCP servers do the work. <code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is our server, where the baseline runs are and where you push yours.</p>
     <div class="pick" role="group" aria-label="Agent">
-      <button type="button" id="agent-claude" data-agent="claude" aria-pressed="true">Claude Code</button>
-      <button type="button" id="agent-codex" data-agent="codex" aria-pressed="false">Codex</button>
+      <button type="button" id="agent-codex" data-agent="codex" aria-pressed="true">Codex</button>
+      <button type="button" id="agent-claude" data-agent="claude" aria-pressed="false">Claude Code</button>
     </div>
 
-    <div class="agent" id="panel-claude">
+    <div class="agent" id="panel-claude" hidden>
+      <p class="muted">We provide an OpenAI key only. To use Claude Code, bring your own Anthropic key or subscription; everything else on this page works the same.</p>
       <div class="term"><header><span>install and sign in</span></header><pre>npm install -g @anthropic-ai/claude-code
-export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;after you sign in&gt;</span></pre></div>
+export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;your own key&gt;</span></pre></div>
       <p><strong>In one of our workspaces</strong> the three servers are already in the repository. Save your login where the workspace reads it, start <code>claude</code> in the clone, and approve the project servers when it asks.</p>
       <div class="term"><header><span>in the clone</span></header><pre>mkdir -p ~/.config/perf-agent-workspace
 cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
@@ -206,7 +221,7 @@ claude mcp add --transport http topdown-shared <span class="c" data-fill="url">&
       <p class="muted">Inside a session, <code>/mcp</code> shows the same list. The workspace pins a model in <code>.claude/settings.json</code>; if your key cannot use it, start with <code>claude --model &lt;model&gt;</code> and name the model in your report.</p>
     </div>
 
-    <div class="agent" id="panel-codex" hidden>
+    <div class="agent" id="panel-codex">
       <div class="term"><header><span>install and sign in</span></header><pre>npm install -g @openai/codex
 export OPENAI_API_KEY=<span class="c" data-fill="openai_api_key">&lt;after you sign in&gt;</span>
 printenv OPENAI_API_KEY | codex login --with-api-key</pre></div>
@@ -244,13 +259,39 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
   <section aria-labelledby="h-hand">
     <h2 id="h-hand">What you hand in</h2>
     <ul>
-      <li>A repository or a private fork with your work.</li>
-      <li>One experiment entry (flag 5).</li>
-      <li>A one-page summary an executive could act on: what you built, what you found, how confident you are.</li>
-      <li>The agent transcript, with a short note on what the agent got wrong and how you caught it.</li>
-      <li>Half a page on why this target, and why this benchmark reflects real usage.</li>
+      <li>A repository or a private fork with your work, including one experiment entry (flag 5).</li>
+      <li>A one-page summary an executive could act on. Write it below.</li>
+      <li>The agent transcripts, with a short note on what the agent got wrong and how you caught it. Upload them below.</li>
+      <li>Half a page on why this target, and why this benchmark reflects real usage. Put it in the repository or at the end of the summary.</li>
     </ul>
     <p><strong>Pull requests are welcome and optional.</strong> You may open a draft pull request against any Redis performance-related repository as part of your work. It earns no extra points, and it is public under your GitHub name, so it is your call. For repositories outside the <code>redis-performance</code> organisation, open one only for a result that is clear of your noise floor.</p>
+
+    <h3 id="h-summary">Executive summary</h3>
+    <p class="muted">Markdown. One page: what you built, what you found, how confident you are. Saved on our side under your login; you can come back and edit it until your login expires.</p>
+    <div class="editor">
+      <textarea id="summary-text" spellcheck="true" disabled placeholder="Sign in under Your kit to write your summary.&#10;&#10;# What I built&#10;&#10;# What I found&#10;&#10;# How confident I am"></textarea>
+      <div class="preview" id="summary-preview" aria-label="Preview"></div>
+    </div>
+    <div class="actions">
+      <button type="button" class="act" id="summary-save" disabled>Save summary</button>
+      <span class="muted" id="summary-msg" aria-live="polite"></span>
+    </div>
+
+    <h3 id="h-upload">Agent transcripts</h3>
+    <p class="muted">Both tools keep a full log of every session on your machine. Pack the ones from this exercise and upload them. Read them first: remove any API key or password you pasted into a prompt.</p>
+    <div class="term"><header><span>pack and upload, from inside your clone</span></header><pre><span class="c"># Claude Code: the sessions of this clone. Codex: all sessions (it files them by date, not by project).</span>
+<span class="c"># Drop the -C part of a tool you did not use.</span>
+tar czf transcripts.tgz \
+  -C ~/.claude/projects "$(pwd | sed 's#[^A-Za-z0-9]#-#g')" \
+  -C ~/.codex sessions
+curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c" data-fill="password">&lt;password&gt;</span>' -T transcripts.tgz \
+  <span class="c" data-fill="api">&lt;server address, after you sign in&gt;</span>/upload/transcripts.tgz</pre></div>
+    <div class="actions">
+      <input type="file" id="upload-files" multiple disabled>
+      <button type="button" class="act" id="upload-go" disabled>Upload from this browser</button>
+      <span class="muted" id="upload-msg" aria-live="polite"></span>
+    </div>
+    <ul id="upload-list" class="muted"></ul>
   </section>
 
   <section aria-labelledby="h-score">
@@ -352,23 +393,134 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     try { localStorage.setItem('ctf-agent', name); } catch (e) {}
   }
   agents.forEach(function (b) { b.addEventListener('click', function () { agent(b.dataset.agent); }); });
-  var savedAgent = 'claude';
-  try { savedAgent = localStorage.getItem('ctf-agent') || 'claude'; } catch (e) {}
-  agent(savedAgent === 'codex' ? 'codex' : 'claude');
+  var savedAgent = 'codex';
+  try { savedAgent = localStorage.getItem('ctf-agent') || 'codex'; } catch (e) {}
+  agent(savedAgent === 'claude' ? 'claude' : 'codex');
 
-  var msg = document.getElementById('signin-msg');
+  // Markdown to HTML for the summary preview. Everything is escaped first; only the tags below are produced.
+  function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+  function inline(t) {
+    return esc(t)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+      .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<em>$2</em>')
+      .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" rel="noopener noreferrer" target="_blank">$1</a>');
+  }
+  function md(text) {
+    var out = [], lines = text.replace(/\r/g, '').split('\n'), i = 0, para = [], m;
+    function flush() { if (para.length) { out.push('<p>' + inline(para.join(' ')) + '</p>'); para = []; } }
+    while (i < lines.length) {
+      var l = lines[i];
+      if (/^```/.test(l)) {
+        flush(); var code = []; i++;
+        while (i < lines.length && !/^```/.test(lines[i])) code.push(lines[i++]);
+        i++; out.push('<pre>' + esc(code.join('\n')) + '</pre>'); continue;
+      }
+      if ((m = /^(#{1,4})\s+(.*)$/.exec(l))) { flush(); var h = Math.min(m[1].length + 1, 5); out.push('<h' + h + '>' + inline(m[2]) + '</h' + h + '>'); i++; continue; }
+      if (/^\s*([-*])\s+/.test(l) || /^\s*\d+[.)]\s+/.test(l)) {
+        flush(); var ordered = /^\s*\d/.test(l), items = [];
+        while (i < lines.length && (ordered ? /^\s*\d+[.)]\s+/ : /^\s*[-*]\s+/).test(lines[i])) items.push('<li>' + inline(lines[i++].replace(/^\s*(\d+[.)]|[-*])\s+/, '')) + '</li>');
+        out.push((ordered ? '<ol>' : '<ul>') + items.join('') + (ordered ? '</ol>' : '</ul>')); continue;
+      }
+      if (/^>\s?/.test(l)) { flush(); var q = []; while (i < lines.length && /^>\s?/.test(lines[i])) q.push(lines[i++].replace(/^>\s?/, '')); out.push('<blockquote>' + inline(q.join(' ')) + '</blockquote>'); continue; }
+      if (/^\s*(---|\*\*\*)\s*$/.test(l)) { flush(); out.push('<hr>'); i++; continue; }
+      if (/^\s*$/.test(l)) { flush(); i++; continue; }
+      para.push(l.trim()); i++;
+    }
+    flush(); return out.join('\n');
+  }
+
+  var msg = document.getElementById('signin-msg'), auth = null;
+  function api(route, options) {
+    options = options || {};
+    options.headers = Object.assign({ Authorization: auth }, options.headers || {});
+    options.credentials = 'omit'; options.cache = 'no-store';
+    return fetch('api/' + route, options);
+  }
+  function track(type, detail) {   // only once signed in; failures are ignored
+    if (!auth) return;
+    api('event', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+                   body: JSON.stringify({ type: type, detail: String(detail).replace(/[^\w .:\/()+-]/g, ' ').slice(0, 80) }) }).catch(function () {});
+  }
+  buttons.forEach(function (b) { b.addEventListener('click', function () { track('workspace', b.dataset.ws); }); });
+  agents.forEach(function (b) { b.addEventListener('click', function () { track('agent', b.dataset.agent); }); });
+  boxes.forEach(function (b, i) { b.addEventListener('change', function () { track('flag', 'F' + (i + 1) + (b.checked ? ' held' : ' cleared')); }); });
+
+  // Every command block gets a copy button; copying (by button or by hand) is recorded.
+  function labelOf(term) {
+    var panel = term.closest('.agent'), head = term.querySelector('header span');
+    return (panel ? (panel.id === 'panel-codex' ? 'Codex: ' : 'Claude Code: ') : '') + (head ? head.textContent : 'command');
+  }
+  document.querySelectorAll('.term').forEach(function (term) {
+    var header = term.querySelector('header'), pre = term.querySelector('pre');
+    if (!header || !pre) return;
+    pre.addEventListener('copy', function () { track('copy', labelOf(term)); });
+    if (header.querySelector('button')) return;
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = 'Copy';
+    b.addEventListener('click', function () {
+      function selectIt() { var r = document.createRange(); r.selectNodeContents(pre); var sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); b.textContent = 'Selected'; }
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(pre.textContent).then(function () { b.textContent = 'Copied'; }, selectIt);
+      else selectIt();
+      track('copy', labelOf(term));
+      setTimeout(function () { b.textContent = 'Copy'; }, 1800);
+    });
+    header.appendChild(b);
+  });
+  copy.addEventListener('click', function () { track('copy', 'start: ' + current); });
+
+  // The executive summary: Markdown on the left, preview on the right, saved under the login.
+  var sumText = document.getElementById('summary-text'), sumPrev = document.getElementById('summary-preview'),
+      sumSave = document.getElementById('summary-save'), sumMsg = document.getElementById('summary-msg'), sumDirty = false;
+  function preview() { sumPrev.innerHTML = md(sumText.value || '*Your preview appears here.*'); }
+  sumText.addEventListener('input', function () { sumDirty = true; sumMsg.textContent = 'Not saved yet.'; preview(); });
+  sumSave.addEventListener('click', function () {
+    sumMsg.textContent = 'Saving…';
+    api('summary', { method: 'PUT', headers: { 'Content-Type': 'text/markdown' }, body: sumText.value }).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'not saved'); sumDirty = false; sumMsg.textContent = 'Saved at ' + new Date().toLocaleTimeString() + '.'; });
+    }).catch(function (e) { sumMsg.textContent = 'Not saved: ' + (e.message || 'the server did not answer') + '.'; });
+  });
+  preview();
+
+  // Transcript upload from the browser.
+  var upFiles = document.getElementById('upload-files'), upGo = document.getElementById('upload-go'),
+      upMsg = document.getElementById('upload-msg'), upList = document.getElementById('upload-list');
+  function showUploads(list) {
+    upList.textContent = '';
+    (list || []).forEach(function (u) {
+      var li = document.createElement('li');
+      li.textContent = u.name + ' · ' + (u.size / 1048576).toFixed(u.size < 1048576 ? 2 : 1) + ' MB · ' + u.time.replace('T', ' ').replace('Z', ' UTC');
+      upList.appendChild(li);
+    });
+  }
+  upGo.addEventListener('click', function () {
+    var files = Array.prototype.slice.call(upFiles.files || []);
+    if (!files.length) { upMsg.textContent = 'Choose one or more files first.'; return; }
+    var i = 0;
+    (function next() {
+      if (i >= files.length) { upMsg.textContent = 'Uploaded ' + files.length + (files.length === 1 ? ' file.' : ' files.'); upFiles.value = ''; return; }
+      var f = files[i], name = f.name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 100) || 'file';
+      upMsg.textContent = 'Uploading ' + f.name + ' (' + (i + 1) + ' of ' + files.length + ')…';
+      api('upload/' + name, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'refused'); showUploads(j.uploads); i++; next(); });
+      }).catch(function (e) { upMsg.textContent = f.name + ' was not uploaded: ' + (e.message || 'the server did not answer') + '.'; });
+    })();
+  });
+
   document.getElementById('signin-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var user = document.getElementById('signin-user').value.trim(), password = document.getElementById('signin-password').value;
     if (!user || !password) { msg.textContent = 'Enter the user name and the password you were sent.'; return; }
     msg.textContent = 'Signing in…';
-    fetch('me.json', { headers: { Authorization: 'Basic ' + btoa(user + ':' + password) }, credentials: 'omit', cache: 'no-store' }).then(function (r) {
+    var header = 'Basic ' + btoa(user + ':' + password);
+    fetch('api/me', { headers: { Authorization: header }, credentials: 'omit', cache: 'no-store' }).then(function (r) {
       if (r.status === 401) throw new Error('The user name or password was not accepted. A new login takes up to 5 minutes to become active.');
       if (r.status === 404) throw new Error('This login has no candidate page. Use the user name that starts with c-.');
       if (!r.ok) throw new Error('The server answered ' + r.status + '. Try again in a few minutes.');
       return r.json();
     }).then(function (me) {
+      auth = header;
       me.url = location.origin + '/mcp';
+      me.api = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'api';
       me.password = password;
       document.querySelectorAll('[data-fill]').forEach(function (el) {
         var v = me[el.dataset.fill];
@@ -376,8 +528,11 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       });
       var ws = { hdr: 'hdr', ffc: 'ffc', tdigest: 'tdigest' }[me.workspace];
       if (ws) show(ws);
-      var keys = (me.anthropic_api_key ? 1 : 0) + (me.openai_api_key ? 1 : 0);
-      msg.textContent = 'Signed in as ' + me.user + '. Your login' + (keys ? ' and ' + (keys === 2 ? 'both API keys' : 'one API key') : '') + ' are now in every command below' + (keys < 2 ? '; ' + (keys ? 'one API key is' : 'the API keys are') + ' not attached to this login yet' : '') + '. Valid until the end of ' + me.expires + ' (UTC).';
+      [sumText, sumSave, upFiles, upGo].forEach(function (el) { el.disabled = false; });
+      if (!sumDirty) { sumText.value = me.summary || ''; preview(); }
+      sumText.placeholder = '# What I built\n\n# What I found\n\n# How confident I am';
+      showUploads(me.uploads);
+      msg.textContent = 'Signed in as ' + me.user + '. Your login' + (me.openai_api_key ? ' and your OpenAI key are' : ' is') + ' now in every command below' + (me.openai_api_key ? '' : '; no API key is attached to this login yet') + '. Valid until the end of ' + me.expires + ' (UTC).';
     }).catch(function (e) {
       msg.textContent = /^(The|This) /.test(String(e && e.message)) ? e.message
         : 'Sign-in works only on the hosted page, over its own address.';

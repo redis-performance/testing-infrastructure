@@ -104,6 +104,26 @@ the parameter is deleted. The password is stored only as a SHA-512 crypt hash.
 ./candidate.sh remove ana
 ```
 
+### The manager's page
+
+`/conquer-the-flag/manage/` (source `site/manage.html`) is the same thing with a table: every candidate
+with their email, workspace, expiry, first and last sign-in, what they copied from the page, their
+executive summary and their uploaded transcripts, and forms to add, change and remove candidates. It needs
+a manager login, `admin-1` or `admin-2`, kept like a tenant's users in the SSM parameter `htpasswd/admin`:
+
+```bash
+P=$(openssl rand -base64 24)
+aws ssm put-parameter --profile bench --region us-east-1 --type SecureString --overwrite \
+  --name /topdown-mcp-us-east-1/htpasswd/admin --value "admin-1:$(openssl passwd -6 "$P")"
+```
+
+Both pages talk to a small API (`site/app.py`, user `ctf`, 127.0.0.1:8001) through nginx, which
+authenticates every request and names the user to it. It keeps what candidates produce in the site
+bucket: `state/` (sign-ins and page events), `summary/` (the executive summary, Markdown) and `uploads/`
+(agent transcripts, up to 300 MB a file and 1 GB a candidate, deleted after 90 days). The candidates'
+page says what is recorded. The instance role may write only those prefixes and the `candidates/`
+parameters. `site/` is copied from S3 every 5 minutes; a change to it doesn't replace the instance.
+
 Create the API keys yourself, one per candidate and provider, each with a spend cap, and delete them at
 the provider when the candidate is done: removing a candidate here hides the keys but does not revoke
 them. The keys are readable by anyone who has that candidate's password.
