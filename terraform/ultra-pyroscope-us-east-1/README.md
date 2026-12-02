@@ -51,6 +51,16 @@ the owner's tag value because nothing passes it on a manual apply.
      --name /ultra-pyroscope-us-east-1/htpasswd/json-push --value "json-push-1:$(openssl passwd -6 "$P")"
    ```
 
+4. **Exercise candidates and their managers** (the "Conquer the Flag" exercise on `topdown-mcp-us-east-1`).
+   A candidate's login `c-<id>` works here as it does there: the topdown-mcp server keeps the candidates'
+   htpasswd lines in `candidate_users_parameter`, and this server reloads them with the rest.
+   - A candidate pushes to, and reads, a private tenant named `c-<id>`. Nobody else's user maps to it.
+   - A candidate may also read, never write, a tenant in `reference_tenants` (default `hdr`, `ffc`,
+     `tdigest`: the agent workspaces' profiles) by naming it in `X-Scope-OrgID`.
+   - A manager (`admin-1|2`, from `manager_users_parameter`) reads the tenant named in `X-Scope-OrgID`,
+     any of them, and cannot push.
+   - Neither is limited to `read_allowed_cidrs`. The Grafana users are unchanged.
+
 ## Teardown
 
 `terraform destroy` fails on purpose: the bucket, the volume and the EIP (the DNS record points at it) have
