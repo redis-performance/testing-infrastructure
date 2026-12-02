@@ -11,6 +11,7 @@ compare each other's runs. Benchmarks account (726902207197), us-east-1. Built l
 | `https://topdown.cto.redislabs.com/mcp` | the only way in: HTTP basic auth, one pair of users per tenant. Everything else is 403. |
 | PostgreSQL | the runs. Not created here: the server reads its DSN from SSM (`/topdown-mcp-us-east-1/dsn`) and stays stopped without one. |
 | EBS `…-certificates` (1 GiB, `/data`) | the TLS certificates only, so a replaced instance keeps them |
+| S3 `…-site-<account>` (private) | the exercise page |
 | CloudWatch | logs `/topdown-mcp-us-east-1/{topdown,nginx,system}`; alarms → SNS `…-alarms` (status checks with recover/reboot, disk, memory, `Ready`, certificate days left) |
 
 About $20/month at list prices.
@@ -81,6 +82,31 @@ the user-data, which replaces the instance. Without `alarm_email` the alarms not
    ```
    Tenants are listed in `tenants` (default `hdr`, `ffc`, `tdigest`). Adding one changes the user-data
    (planned replacement).
+
+## Exercise candidates ("Conquer the Flag")
+
+The same server hosts the exercise page and gives each candidate a login of their own.
+
+| path | what |
+|---|---|
+| `/conquer-the-flag/` | The page: public, static, no secrets in it. Its source is `site/index.html`; Terraform uploads it to a private S3 bucket and the server copies it every 5 minutes, so changing the page doesn't replace the instance. |
+| `/conquer-the-flag/me.json` | Behind the candidate's login: their workspace, expiry date and their two API keys. Never cached. A tenant user gets 404. |
+| `/mcp` | The candidate's login works here too. Their runs are labelled `tenant=c-<id>`, so what a candidate pushed can be listed by tenant. |
+
+A candidate is one SSM SecureString parameter, `/topdown-mcp-us-east-1/candidates/<id>`, holding
+`{workspace, htpasswd, expires, anthropic_api_key, openai_api_key}`. The server reloads them every 5
+minutes, skips an invalid or expired one (logging the id only), and removes the login and the keys when
+the parameter is deleted. The password is stored only as a SHA-512 crypt hash.
+
+```bash
+./candidate.sh add ana hdr 2026-12-12     # asks for the two API keys without echo; prints the login once
+./candidate.sh list                       # ids, workspaces, expiry; no secrets
+./candidate.sh remove ana
+```
+
+Create the API keys yourself, one per candidate and provider, each with a spend cap, and delete them at
+the provider when the candidate is done: removing a candidate here hides the keys but does not revoke
+them. The keys are readable by anyone who has that candidate's password.
 
 ## Clients
 

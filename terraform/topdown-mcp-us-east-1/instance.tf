@@ -41,6 +41,7 @@ resource "aws_instance" "server" {
     tenants             = var.tenants
     topdown_requirement = var.topdown_requirement
     max_body_mb         = var.max_body_mb
+    site_bucket         = aws_s3_bucket.site.bucket
     log_group_topdown   = aws_cloudwatch_log_group.topdown.name
     log_group_nginx     = aws_cloudwatch_log_group.nginx.name
     log_group_system    = aws_cloudwatch_log_group.system.name
