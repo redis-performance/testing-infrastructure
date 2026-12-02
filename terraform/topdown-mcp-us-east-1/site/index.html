@@ -168,7 +168,7 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
         <h3>Already in the workspace</h3>
         <ul>
           <li><code>docs/PARTICIPANTS.md</code>: the whole loop in commands.</li>
-          <li>Four MCP servers for Claude Code and Codex.</li>
+          <li>The MCP servers, already wired for your agent.</li>
           <li>Reference top-down numbers and folded profiles for every benchmark row.</li>
         </ul>
       </div>
@@ -196,13 +196,12 @@ sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
     <p>Three MCP servers do the work. <code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is our server, where the baseline runs are and where you push yours.</p>
     <div class="pick" role="group" aria-label="Agent">
       <button type="button" id="agent-codex" data-agent="codex" aria-pressed="true">Codex</button>
-      <button type="button" id="agent-claude" data-agent="claude" aria-pressed="false">Claude Code</button>
+      <button type="button" id="agent-claude" data-agent="claude" aria-pressed="false" hidden>Claude Code</button>
     </div>
 
     <div class="agent" id="panel-claude" hidden>
-      <p class="muted">We provide an OpenAI key only. To use Claude Code, bring your own Anthropic key or subscription; everything else on this page works the same.</p>
       <div class="term"><header><span>install and sign in</span></header><pre>npm install -g @anthropic-ai/claude-code
-export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;your own key&gt;</span></pre></div>
+export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;after you sign in&gt;</span></pre></div>
       <p><strong>In one of our workspaces</strong> the three servers are already in the repository. Save your login where the workspace reads it, start <code>claude</code> in the clone, and approve the project servers when it asks.</p>
       <div class="term"><header><span>in the clone</span></header><pre>mkdir -p ~/.config/perf-agent-workspace
 cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
@@ -395,7 +394,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   agents.forEach(function (b) { b.addEventListener('click', function () { agent(b.dataset.agent); }); });
   var savedAgent = 'codex';
   try { savedAgent = localStorage.getItem('ctf-agent') || 'codex'; } catch (e) {}
-  agent(savedAgent === 'claude' ? 'claude' : 'codex');
+  agent('codex');   // the Claude Code steps appear only for a login that has an Anthropic key
 
   // Markdown to HTML for the summary preview. Everything is escaped first; only the tags below are produced.
   function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -526,13 +525,16 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
         var v = me[el.dataset.fill];
         if (v) { el.textContent = v; el.classList.add('filled'); }
       });
+      var hasClaude = !!me.anthropic_api_key;
+      document.getElementById('agent-claude').hidden = !hasClaude;
+      agent(hasClaude && savedAgent === 'claude' ? 'claude' : 'codex');
       var ws = { hdr: 'hdr', ffc: 'ffc', tdigest: 'tdigest' }[me.workspace];
       if (ws) show(ws);
       [sumText, sumSave, upFiles, upGo].forEach(function (el) { el.disabled = false; });
       if (!sumDirty) { sumText.value = me.summary || ''; preview(); }
       sumText.placeholder = '# What I built\n\n# What I found\n\n# How confident I am';
       showUploads(me.uploads);
-      msg.textContent = 'Signed in as ' + me.user + '. Your login' + (me.openai_api_key ? ' and your OpenAI key are' : ' is') + ' now in every command below' + (me.openai_api_key ? '' : '; no API key is attached to this login yet') + '. Valid until the end of ' + me.expires + ' (UTC).';
+      msg.textContent = 'Signed in as ' + me.user + '. Your login' + (me.openai_api_key || me.anthropic_api_key ? ' and your API key' + (me.openai_api_key && me.anthropic_api_key ? 's' : '') + ' are' : ' is') + ' now in every command below' + (me.openai_api_key || me.anthropic_api_key ? '' : '; no API key is attached to this login yet') + '. Valid until the end of ' + me.expires + ' (UTC).';
     }).catch(function (e) {
       msg.textContent = /^(The|This) /.test(String(e && e.message)) ? e.message
         : 'Sign-in works only on the hosted page, over its own address.';
