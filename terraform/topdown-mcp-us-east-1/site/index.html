@@ -71,9 +71,11 @@ a { color: inherit; text-underline-offset: 3px; }
 .course .proof { font-size: 0.9rem; color: var(--muted); }
 .tally { font: 600 0.85rem var(--mono); color: var(--muted); }
 
-.signin { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
+.signin { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.signin label { display: flex; flex-direction: column; gap: 0.3rem; font: 500 0.75rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); flex: 1 1 11rem; min-width: 0; }
+.signin input { font: 0.95rem var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.55rem 0.65rem; min-width: 0; width: 100%; box-sizing: border-box; }
 .signin button { font: 600 0.95rem var(--body); color: var(--mark-ink); background: var(--mark); border: 0; border-radius: 999px; padding: 0.7rem 1.2rem; cursor: pointer; }
-.signin p { flex: 1 1 16rem; min-width: 0; }
+.signin p { flex: 1 1 100%; min-width: 0; }
 .term .c.filled { color: var(--code-ink); }
 .agent { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2.5rem; }
@@ -132,11 +134,13 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
 
   <section aria-labelledby="h-kit">
     <h2 id="h-kit">Your kit</h2>
-    <p>You were sent one user name and one password. They are your login here and on the shared top-down server, where your runs are filed under your name.</p>
-    <div class="signin">
-      <button type="button" id="signin">Sign in to load my keys</button>
-      <p class="muted" id="signin-msg" aria-live="polite">Your browser asks for the user name and password. The keys are then filled into the commands below, in this tab only.</p>
-    </div>
+    <p>You were sent one user name and one password. They are your login here and on the shared top-down server, where your runs are filed under your name. Sign in first: the commands further down are then complete.</p>
+    <form class="signin" id="signin-form" autocomplete="off">
+      <label>User <input type="text" id="signin-user" name="user" placeholder="c-yourname" autocapitalize="none" spellcheck="false" required></label>
+      <label>Password <input type="password" id="signin-password" name="password" required></label>
+      <button type="submit" id="signin">Load my keys</button>
+      <p class="muted" id="signin-msg" aria-live="polite">Your keys, user name and password are then filled into every command on this page, ready to copy. They stay in this tab and are gone when you close it.</p>
+    </form>
     <div class="cols">
       <div>
         <h3>Behind your login</h3>
@@ -189,7 +193,7 @@ export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;after
 cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
 TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>
 TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
-TOPDOWN_SHARED_PASSWORD=<span class="c">&lt;password&gt;</span>
+TOPDOWN_SHARED_PASSWORD=<span class="c" data-fill="password">&lt;password&gt;</span>
 EOF
 chmod 600 ~/.config/perf-agent-workspace/mcp.env
 claude                <span class="c"># approve the project servers</span></pre></div>
@@ -197,7 +201,7 @@ claude                <span class="c"># approve the project servers</span></pre>
       <div class="term"><header><span>add the three servers</span></header><pre>claude mcp add cpu-perf -- uvx cpu-perf==0.1.1 serve
 claude mcp add topdown -- uvx --from topdown-profiler==0.3.3 topdown mcp-serve
 claude mcp add --transport http topdown-shared <span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span> \
-  --header "Authorization: Basic $(printf %s '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c">&lt;password&gt;</span>' | base64 -w0)"</pre></div>
+  --header "Authorization: Basic $(printf %s '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c" data-fill="password">&lt;password&gt;</span>' | base64 -w0)"</pre></div>
       <div class="term"><header><span>check</span></header><pre>claude mcp list       <span class="c"># cpu-perf, topdown and topdown-shared: connected</span></pre></div>
       <p class="muted">Inside a session, <code>/mcp</code> shows the same list. The workspace pins a model in <code>.claude/settings.json</code>; if your key cannot use it, start with <code>claude --model &lt;model&gt;</code> and name the model in your report.</p>
     </div>
@@ -211,7 +215,7 @@ printenv OPENAI_API_KEY | codex login --with-api-key</pre></div>
 cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
 TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>
 TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
-TOPDOWN_SHARED_PASSWORD=<span class="c">&lt;password&gt;</span>
+TOPDOWN_SHARED_PASSWORD=<span class="c" data-fill="password">&lt;password&gt;</span>
 EOF
 chmod 600 ~/.config/perf-agent-workspace/mcp.env
 codex                 <span class="c"># trust the project</span></pre></div>
@@ -224,7 +228,7 @@ cat >> ~/.codex/config.toml &lt;&lt;'EOF'
 url = "<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>"
 env_http_headers = { Authorization = "TOPDOWN_SHARED_AUTH" }
 EOF
-export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c">&lt;password&gt;</span>' | base64 -w0)"</pre></div>
+export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c" data-fill="password">&lt;password&gt;</span>' | base64 -w0)"</pre></div>
       <div class="term"><header><span>check</span></header><pre>codex mcp list        <span class="c"># cpu-perf, topdown and topdown-shared</span></pre></div>
       <p class="muted">Inside a session, <code>/mcp</code> shows the same list. Keep <code>TOPDOWN_SHARED_AUTH</code> exported in the shell you start Codex from.</p>
     </div>
@@ -353,22 +357,27 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
   agent(savedAgent === 'codex' ? 'codex' : 'claude');
 
   var msg = document.getElementById('signin-msg');
-  document.getElementById('signin').addEventListener('click', function () {
+  document.getElementById('signin-form').addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var user = document.getElementById('signin-user').value.trim(), password = document.getElementById('signin-password').value;
+    if (!user || !password) { msg.textContent = 'Enter the user name and the password you were sent.'; return; }
     msg.textContent = 'Signing in…';
-    fetch('me.json', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
-      if (r.status === 401) throw new Error('The user name or password was not accepted.');
+    fetch('me.json', { headers: { Authorization: 'Basic ' + btoa(user + ':' + password) }, credentials: 'omit', cache: 'no-store' }).then(function (r) {
+      if (r.status === 401) throw new Error('The user name or password was not accepted. A new login takes up to 5 minutes to become active.');
       if (r.status === 404) throw new Error('This login has no candidate page. Use the user name that starts with c-.');
       if (!r.ok) throw new Error('The server answered ' + r.status + '. Try again in a few minutes.');
       return r.json();
     }).then(function (me) {
       me.url = location.origin + '/mcp';
+      me.password = password;
       document.querySelectorAll('[data-fill]').forEach(function (el) {
         var v = me[el.dataset.fill];
         if (v) { el.textContent = v; el.classList.add('filled'); }
       });
       var ws = { hdr: 'hdr', ffc: 'ffc', tdigest: 'tdigest' }[me.workspace];
       if (ws) show(ws);
-      msg.textContent = 'Signed in as ' + me.user + '. Your keys are in the commands below and stop working after ' + me.expires + '.';
+      var keys = (me.anthropic_api_key ? 1 : 0) + (me.openai_api_key ? 1 : 0);
+      msg.textContent = 'Signed in as ' + me.user + '. Your login' + (keys ? ' and ' + (keys === 2 ? 'both API keys' : 'one API key') : '') + ' are now in every command below' + (keys < 2 ? '; ' + (keys ? 'one API key is' : 'the API keys are') + ' not attached to this login yet' : '') + '. Valid until the end of ' + me.expires + ' (UTC).';
     }).catch(function (e) {
       msg.textContent = /^(The|This) /.test(String(e && e.message)) ? e.message
         : 'Sign-in works only on the hosted page, over its own address.';
