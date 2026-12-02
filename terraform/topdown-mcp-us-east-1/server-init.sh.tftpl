@@ -1,0 +1,406 @@
+#!/bin/bash
+# Bootstrap of the shared topdown MCP server (rendered by Terraform; runs once per instance via cloud-init).
+# The runs live in PostgreSQL; this instance keeps only the TLS certificates (/data). Everything here is
+# idempotent. Ubuntu 26.04 LTS; nginx from nginx.org. Modelled on ultra-pyroscope-us-east-1.
+set -euo pipefail
+exec > >(tee -a /var/log/server-init.log) 2>&1
+echo "server-init: start $(date -u +%FT%TZ)"
+
+REGION="${region}"
+HOST_NAME="${hostname}"
+SSM_PREFIX="${ssm_prefix}"
+VOLUME_ID="${certificate_volume}"
+TENANTS="${join(" ", tenants)}"
+TOPDOWN_REQUIREMENT='${topdown_requirement}'
+
+# Settings for the helper scripts below (quoted heredocs: they read these at run time).
+cat > /etc/default/topdown-mcp <<ENV
+REGION=$REGION
+HOST_NAME=$HOST_NAME
+SSM_PREFIX=$SSM_PREFIX
+TENANTS="$TENANTS"
+ENV
+
+export DEBIAN_FRONTEND=noninteractive
+# First boot: unattended-upgrades may hold the dpkg lock; mirrors may blip.
+cat > /etc/apt/apt.conf.d/80-server-init <<'APT'
+DPkg::Lock::Timeout "600";
+Acquire::Retries "5";
+APT
+apt-get update -y
+apt-get install -y --no-install-recommends certbot jq unzip curl openssl gnupg ca-certificates unattended-upgrades \
+  python3-venv git logrotate
+
+# --- nginx from nginx.org (${nginx_channel}) ----------------------------------------------------------
+# The signing keys are pinned by fingerprint (https://nginx.org/en/linux_packages.html); apt prefers this
+# origin for nginx, and unattended-upgrades applies its updates like Ubuntu's security updates.
+curl -fsSL https://nginx.org/keys/nginx_signing.key | gpg --dearmor > /tmp/nginx-keyring.gpg
+for fpr in $(gpg --show-keys --with-colons /tmp/nginx-keyring.gpg | awk -F: '/^pub/ {p = 1; next} /^fpr/ && p {print $10; p = 0}'); do
+  case "$fpr" in
+    573BFD6B3D8FBC641079A6ABABF5BD827BD9BF62 | 8540A6F18833A80E9C1653A42FD21310B49F6B46 | 9E9BE90EACBCDE69FE9B204CBCDCD8A38D88A2B3) ;;
+    *) echo "server-init: unexpected nginx.org signing key $fpr"; exit 1 ;;
+  esac
+done
+install -m 0644 /tmp/nginx-keyring.gpg /usr/share/keyrings/nginx-archive-keyring.gpg && rm -f /tmp/nginx-keyring.gpg
+CODENAME=$(. /etc/os-release && echo "$VERSION_CODENAME")
+echo "deb [signed-by=/usr/share/keyrings/nginx-archive-keyring.gpg] https://nginx.org/packages/%{ if nginx_channel == "mainline" }mainline/%{ endif }ubuntu $CODENAME nginx" > /etc/apt/sources.list.d/nginx.list
+printf 'Package: *\nPin: origin nginx.org\nPin: release o=nginx\nPin-Priority: 900\n' > /etc/apt/preferences.d/99nginx
+cat > /etc/apt/apt.conf.d/52unattended-upgrades-nginx <<'APT'
+Unattended-Upgrade::Origins-Pattern { "origin=nginx,codename=$${distro_codename}"; };
+APT
+apt-get update -y
+apt-get install -y --no-install-recommends nginx
+nginx -v
+
+# AWS CLI v2 (SSM, the health metrics).
+if ! command -v aws >/dev/null; then
+  curl -fsSL https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip -o /tmp/awscli.zip
+  unzip -q /tmp/awscli.zip -d /tmp && /tmp/aws/install --update && rm -rf /tmp/aws /tmp/awscli.zip
+fi
+
+# --- The certificate volume ---------------------------------------------------------------------------
+# Found by its volume ID (Nitro device names aren't stable) and formatted only if it has no filesystem.
+DEV="/dev/disk/by-id/nvme-Amazon_Elastic_Block_Store_$(echo "$VOLUME_ID" | tr -d '-')"
+for _ in $(seq 1 120); do [ -e "$DEV" ] && break; sleep 5; done
+[ -e "$DEV" ] || { echo "server-init: certificate volume $VOLUME_ID never attached"; exit 1; }
+# -p probes the device itself (no cache); exit 2 = no filesystem, anything else nonzero is an error.
+blk=0; blkid -p "$DEV" >/dev/null 2>&1 || blk=$?
+[ "$blk" = 0 ] || [ "$blk" = 2 ] || { echo "server-init: blkid failed ($blk) on $DEV"; exit 1; }
+if [ "$blk" = 2 ]; then
+  echo "server-init: new certificate volume, formatting"
+  mkfs.ext4 -q -L topdowncerts "$DEV"
+fi
+mkdir -p /data
+UUID=$(blkid -p -s UUID -o value "$DEV")
+sed -i '\| /data |d' /etc/fstab
+echo "UUID=$UUID /data ext4 defaults,nofail,noatime 0 2" >> /etc/fstab
+systemctl daemon-reload
+mountpoint -q /data || mount /data
+mkdir -p /data/letsencrypt
+if [ ! -L /etc/letsencrypt ]; then rm -rf /etc/letsencrypt; ln -s /data/letsencrypt /etc/letsencrypt; fi
+
+# --- topdown-profiler ---------------------------------------------------------------------------------
+# Its own virtualenv and its own unprivileged user. The requirement is pinned by Terraform.
+id topdown >/dev/null 2>&1 || useradd --system --home-dir /var/lib/topdown --create-home --shell /usr/sbin/nologin topdown
+python3 -m venv /opt/topdown
+for _ in 1 2 3; do /opt/topdown/bin/pip install --quiet --upgrade pip && /opt/topdown/bin/pip install --quiet "$TOPDOWN_REQUIREMENT" && break; sleep 15; done
+/opt/topdown/bin/topdown version
+/opt/topdown/bin/python -c 'import psycopg'
+
+mkdir -p /etc/topdown
+[ -e /etc/topdown/mcp.env ] || install -m 0640 -o root -g topdown /dev/null /etc/topdown/mcp.env
+install -m 0644 -o topdown -g topdown /dev/null /var/log/topdown-mcp.log
+cat > /etc/logrotate.d/topdown-mcp <<'ROT'
+/var/log/topdown-mcp.log /var/log/topdown-watchdog.log {
+    weekly
+    rotate 8
+    compress
+    missingok
+    notifempty
+    copytruncate
+}
+ROT
+
+# The hosted profile registers only the tools that are safe for a remote caller: nothing that starts a
+# process here or reads a path on this box. It listens on 127.0.0.1 only; nginx authenticates every request
+# and names the caller's tenant in X-Topdown-Tenant, without which the server refuses an import.
+cat > /etc/systemd/system/topdown-mcp.service <<'UNIT'
+[Unit]
+Description=topdown-profiler MCP server (hosted profile, streamable HTTP on 127.0.0.1:8000)
+After=network-online.target
+Wants=network-online.target
+# No DSN yet (the SSM parameter is created out of band): stay down and closed.
+ConditionFileNotEmpty=/etc/topdown/mcp.env
+
+[Service]
+User=topdown
+Group=topdown
+EnvironmentFile=/etc/topdown/mcp.env
+Environment=TOPDOWN_MCP_PROFILE=hosted
+Environment=TOPDOWN_MCP_TENANT_HEADER=X-Topdown-Tenant
+Environment=TOPDOWN_AUTH_MODE=none
+Environment=HOME=/var/lib/topdown
+ExecStart=/opt/topdown/bin/topdown mcp-serve --transport http --host 127.0.0.1 --port 8000
+Restart=always
+RestartSec=5
+StandardOutput=append:/var/log/topdown-mcp.log
+StandardError=append:/var/log/topdown-mcp.log
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryMax=1G
+ReadWritePaths=/var/lib/topdown /var/log/topdown-mcp.log
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+# --- nginx: TLS, per-tenant credentials, one path -----------------------------------------------------
+mkdir -p /etc/systemd/system/nginx.service.d
+cat > /etc/systemd/system/nginx.service.d/topdown-mcp.conf <<'UNIT'
+[Unit]
+RequiresMountsFor=/data
+[Service]
+Restart=on-failure
+RestartSec=5
+UNIT
+mkdir -p /etc/nginx/htpasswd /var/www/acme /etc/nginx/topdown
+[ -e /etc/nginx/htpasswd/mcp ] || install -m 0640 -o root -g nginx /dev/null /etc/nginx/htpasswd/mcp
+cat > /usr/local/sbin/topdown-credentials <<'SCRIPT'
+#!/bin/bash
+# Two things come from SSM SecureString parameters, written out of band:
+#   htpasswd/<tenant>  the htpasswd lines of the tenant's users, <tenant>-1 and <tenant>-2. Only SHA-512
+#                      crypt lines for those two users are accepted. A missing parameter contributes no users
+#                      (deleting it revokes them; every parameter missing: every request fails, closed).
+#   dsn                the PostgreSQL DSN the server stores runs in. Missing: the server stays stopped.
+# Any other SSM error, or a rejected value, keeps what is in place.
+set -u
+. /etc/default/topdown-mcp
+err=/run/topdown-credentials.err
+get() { aws ssm get-parameter --region "$REGION" --with-decryption --name "$SSM_PREFIX/$1" \
+  --query Parameter.Value --output text 2>"$err"; }
+
+f=/etc/nginx/htpasswd/mcp
+new=""
+keep=0
+for t in $TENANTS; do
+  if ! v=$(get "htpasswd/$t"); then
+    if grep -q ParameterNotFound "$err"; then v=""; else
+      echo "topdown-credentials: $t: SSM error, keeping the current users: $(head -c 300 "$err")"
+      keep=1; break
+    fi
+  fi
+  if [ -n "$v" ] && printf '%s\n' "$v" | grep -qvE "^$t-[12]:\\\$6\\\$[./A-Za-z0-9]{1,16}\\\$[./A-Za-z0-9]{86}\$"; then
+    echo "topdown-credentials: $t: rejected (only $t-1/$t-2 with SHA-512 crypt hashes), keeping the current users"
+    keep=1; break
+  fi
+  new="$new$v"$'\n'
+done
+if [ "$keep" = 0 ]; then
+  new=$(printf '%s' "$new" | sed '/^$/d')
+  if [ "$new" != "$(cat "$f" 2>/dev/null)" ]; then
+    printf '%s\n' "$new" | sed '/^$/d' > "$f.tmp" && chown root:nginx "$f.tmp" && chmod 0640 "$f.tmp" && mv "$f.tmp" "$f"
+    nginx -t -q && systemctl reload nginx
+  fi
+fi
+
+e=/etc/topdown/mcp.env
+if dsn=$(get dsn); then
+  case "$dsn" in
+    postgresql://*|postgres://*)
+      want=$(printf 'TOPDOWN_BACKEND=postgresql\nTOPDOWN_DSN=%s\nTOPDOWN_MCP_ALLOWED_HOSTS=%s' "$dsn" "$HOST_NAME")
+      if [ "$want" != "$(cat "$e" 2>/dev/null)" ]; then
+        printf '%s\n' "$want" > "$e.tmp" && chown root:topdown "$e.tmp" && chmod 0640 "$e.tmp" && mv "$e.tmp" "$e"
+        systemctl restart topdown-mcp
+      fi ;;
+    *) echo "topdown-credentials: dsn: rejected (not a postgresql:// URL), keeping the current one" ;;
+  esac
+elif grep -q ParameterNotFound "$err"; then
+  if [ -s "$e" ]; then : > "$e"; systemctl stop topdown-mcp; echo "topdown-credentials: dsn parameter deleted, server stopped"; fi
+else
+  echo "topdown-credentials: dsn: SSM error, keeping the current one: $(head -c 300 "$err")"
+fi
+rm -f "$err"
+systemctl is-active --quiet topdown-mcp || { [ -s "$e" ] && systemctl start topdown-mcp; }
+exit 0
+SCRIPT
+chmod 0755 /usr/local/sbin/topdown-credentials
+
+rm -f /etc/nginx/conf.d/default.conf /etc/nginx/sites-enabled/default
+cat > /etc/nginx/conf.d/00-acme.conf <<NGX
+server_tokens off;
+server {
+    listen 80 default_server;
+    location ^~ /.well-known/acme-challenge/ { root /var/www/acme; }
+    location = /healthz { access_log off; return 200 "ok\n"; }
+    location / { return 301 https://$HOST_NAME\$request_uri; }
+}
+NGX
+
+cat > /etc/nginx/topdown/mcp-443.conf <<NGX
+# Credential -> tenant. The htpasswd file only ever holds these users, so an authenticated request always
+# maps; the server refuses an import without the header (closed).
+map \$remote_user \$topdown_tenant {
+    default "";
+%{ for t in tenants ~}
+    ${t}-1  ${t};
+    ${t}-2  ${t};
+%{ endfor ~}
+}
+# Limits key on the client IP: \$remote_user isn't verified before auth_basic runs.
+limit_req_zone  \$binary_remote_addr zone=mcp_ip:10m rate=20r/s;
+limit_conn_zone \$binary_remote_addr zone=conn_ip:10m;
+limit_req_status 429;
+limit_conn_status 429;
+upstream topdown { server 127.0.0.1:8000; keepalive 16; }
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name $HOST_NAME;
+    ssl_certificate     /etc/letsencrypt/live/$HOST_NAME/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/$HOST_NAME/privkey.pem;
+    # Mozilla "intermediate".
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_ciphers ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
+    ssl_session_tickets off;
+    add_header Strict-Transport-Security "max-age=31536000" always;
+    client_body_timeout 30s;
+    client_header_timeout 10s;
+    limit_conn conn_ip 32;
+
+    location = /healthz { access_log off; return 200 "ok\n"; }
+
+    # The MCP endpoint (streamable HTTP): POST for requests, GET for the server's event stream, DELETE to
+    # end a session. The client's Authorization stops here, and the tenant header is always overwritten.
+    location = /mcp {
+        limit_except GET POST DELETE { deny all; }
+        auth_basic           "topdown";
+        auth_basic_user_file /etc/nginx/htpasswd/mcp;
+        limit_req zone=mcp_ip burst=60 nodelay;
+        client_max_body_size ${max_body_mb}m;
+        proxy_http_version 1.1;
+        proxy_set_header Connection       "";
+        proxy_set_header Host             \$host;
+        proxy_set_header X-Topdown-Tenant \$topdown_tenant;
+        proxy_set_header Authorization    "";
+        proxy_set_header X-Forwarded-For  "";
+        proxy_buffering         off;
+        proxy_request_buffering on;
+        proxy_read_timeout      300s;
+        proxy_send_timeout      60s;
+        proxy_pass http://topdown;
+    }
+
+    # Nothing else is served.
+    location / { return 403; }
+}
+# Another (or no) name: no handshake; the right name with another Host header: 421.
+server { listen 443 ssl default_server; ssl_reject_handshake on; return 421; }
+NGX
+
+cat > /usr/local/sbin/topdown-tls <<'SCRIPT'
+#!/bin/bash
+# Gets the certificate once the A record points here (retried by a timer), then enables the 443 server.
+# Renewals: certbot's own timer, with the saved webroot and the deploy hook.
+set -u
+. /etc/default/topdown-mcp
+cert=/etc/letsencrypt/live/$HOST_NAME/fullchain.pem
+if [ ! -s "$cert" ]; then
+  # Only once the name resolves to this server: failed validations are rate limited (5 per hour).
+  token=$(curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+  myip=$(curl -s -m 2 -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/public-ipv4)
+  getent ahostsv4 "$HOST_NAME" | awk '{print $1}' | grep -qx "$myip" || { echo "topdown-tls: $HOST_NAME doesn't resolve to $myip yet"; exit 0; }
+  certbot certonly --webroot -w /var/www/acme -d "$HOST_NAME" %{ if acme_email != "" }--email "${acme_email}"%{ else }--register-unsafely-without-email%{ endif } --agree-tos -n --keep \
+    --deploy-hook "systemctl reload nginx" || exit 0
+fi
+if [ -s "$cert" ] && [ ! -e /etc/nginx/conf.d/10-topdown.conf ]; then
+  ln -s /etc/nginx/topdown/mcp-443.conf /etc/nginx/conf.d/10-topdown.conf
+  if nginx -t; then systemctl reload nginx; else
+    echo "topdown-tls: the 443 server fails nginx -t; left disabled"
+    rm -f /etc/nginx/conf.d/10-topdown.conf
+    exit 1
+  fi
+fi
+SCRIPT
+chmod 0755 /usr/local/sbin/topdown-tls
+
+# --- The health watchdog ------------------------------------------------------------------------------
+cat > /usr/local/sbin/topdown-watchdog <<'SCRIPT'
+#!/bin/bash
+# Every minute, two metrics (namespace TopdownMcp):
+#   Ready         1 when the MCP server accepts connections and nginx serves /healthz (on 443 once the
+#                 certificate is there, on 80 before);
+#   CertDaysLeft  days the certificate has left (0 before it exists).
+# systemd restarts a crashed server by itself (Restart=always); one that has no DSN is left stopped.
+set -u
+. /etc/default/topdown-mcp
+token=$(curl -s -m 2 -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 60")
+iid=$(curl -s -m 2 -H "X-aws-ec2-metadata-token: $token" http://169.254.169.254/latest/meta-data/instance-id)
+case "$iid" in i-*) ;; *) echo "topdown-watchdog: no instance id from IMDS"; exit 1 ;; esac
+put() { aws cloudwatch put-metric-data --region "$REGION" --namespace TopdownMcp --metric-name "$1" \
+  --dimensions "InstanceId=$iid" --value "$2" || true; }
+
+mcp=0; systemctl is-active --quiet topdown-mcp && timeout 3 bash -c '</dev/tcp/127.0.0.1/8000' 2>/dev/null && mcp=1
+cert=/etc/letsencrypt/live/$HOST_NAME/fullchain.pem
+days=0
+if openssl x509 -enddate -noout -in "$cert" >/dev/null 2>&1; then
+  for d in $(seq 0 90); do openssl x509 -checkend $(( (d + 1) * 86400 )) -noout -in "$cert" >/dev/null || break; days=$(( d + 1 )); done
+  edge=0; curl -sf -m 5 --resolve "$HOST_NAME:443:127.0.0.1" "https://$HOST_NAME/healthz" >/dev/null && edge=1
+else
+  edge=0; curl -sf -m 5 http://127.0.0.1/healthz >/dev/null && edge=1
+fi
+put Ready $(( mcp && edge ))
+put CertDaysLeft "$days"
+[ "$mcp" = 1 ] || echo "$(date -u +%FT%TZ) MCP server not accepting connections" >> /var/log/topdown-watchdog.log
+SCRIPT
+chmod 0755 /usr/local/sbin/topdown-watchdog
+
+for job in credentials:5min tls:10min watchdog:1min; do
+  name=$${job%%:*}; every=$${job##*:}
+  cat > /etc/systemd/system/topdown-$name.service <<UNIT
+[Unit]
+Description=topdown MCP $name
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/topdown-$name
+UNIT
+  cat > /etc/systemd/system/topdown-$name.timer <<UNIT
+[Unit]
+Description=topdown MCP $name every $every
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=$every
+[Install]
+WantedBy=timers.target
+UNIT
+done
+
+# --- CloudWatch agent: memory and disk metrics, logs --------------------------------------------------
+# Metrics and logs only: a failure here mustn't leave the server half built.
+if curl -fsSL https://amazoncloudwatch-agent.s3.amazonaws.com/ubuntu/amd64/latest/amazon-cloudwatch-agent.deb -o /tmp/cwa.deb &&
+  dpkg -i /tmp/cwa.deb; then CWA=1; else CWA=0; echo "server-init: CloudWatch agent install failed"; fi
+rm -f /tmp/cwa.deb
+mkdir -p /opt/aws/amazon-cloudwatch-agent/etc
+cat > /opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json <<JSON
+{
+  "agent": { "metrics_collection_interval": 60 },
+  "metrics": {
+    "append_dimensions": { "InstanceId": "\$${aws:InstanceId}" },
+    "aggregation_dimensions": [["InstanceId"], ["InstanceId", "path"]],
+    "metrics_collected": {
+      "mem":  { "measurement": ["mem_used_percent"] },
+      "disk": { "measurement": ["used_percent"], "resources": ["/", "/data"], "drop_device": true }
+    }
+  },
+  "logs": { "logs_collected": { "files": { "collect_list": [
+    { "file_path": "/var/log/topdown-mcp.log", "log_group_name": "${log_group_topdown}", "log_stream_name": "{instance_id}/mcp" },
+    { "file_path": "/var/log/nginx/access.log", "log_group_name": "${log_group_nginx}", "log_stream_name": "{instance_id}/access" },
+    { "file_path": "/var/log/nginx/error.log", "log_group_name": "${log_group_nginx}", "log_stream_name": "{instance_id}/error" },
+    { "file_path": "/var/log/server-init.log", "log_group_name": "${log_group_system}", "log_stream_name": "{instance_id}/server-init" },
+    { "file_path": "/var/log/topdown-watchdog.log", "log_group_name": "${log_group_system}", "log_stream_name": "{instance_id}/watchdog" }
+  ] } } }
+}
+JSON
+[ "$CWA" = 1 ] && { /opt/aws/amazon-cloudwatch-agent/bin/amazon-cloudwatch-agent-ctl -a fetch-config -m ec2 -s \
+  -c file:/opt/aws/amazon-cloudwatch-agent/etc/amazon-cloudwatch-agent.json || echo "server-init: CloudWatch agent didn't start"; }
+
+# --- Start ------------------------------------------------------------------------------------------
+systemctl daemon-reload
+systemctl enable topdown-mcp.service
+nginx -t
+systemctl enable nginx
+systemctl restart nginx
+/usr/local/sbin/topdown-credentials || true
+for name in credentials tls watchdog; do systemctl enable --now topdown-$name.timer; done
+/usr/local/sbin/topdown-tls || true
+echo "server-init: done $(date -u +%FT%TZ)"
