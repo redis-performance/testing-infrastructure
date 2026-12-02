@@ -157,9 +157,18 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
   </section>
 
   <section aria-labelledby="h-setup">
-    <h2 id="h-setup">Set up your agent</h2>
-    <p class="muted">Use Claude Code, Codex, or both. Do this once, inside the clone. The workspace needs <code>git</code>, a C compiler, <code>cmake</code> and <code>uv</code>; the MCP servers install themselves through <code>uv</code> on first use.</p>
+    <h2 id="h-setup">Set up, step by step</h2>
+    <p class="muted">Checked on a clean Ubuntu 24.04 machine for all three workspaces: these packages, then the start command above, build and pass the gate. Do the steps in order, inside the clone from step 2 on.</p>
     <ol class="steps">
+      <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
+        <div class="term"><header><span>Ubuntu or Debian</span></header><pre>sudo apt-get update
+sudo apt-get install -y git build-essential clang cmake python3 curl ca-certificates zlib1g-dev
+curl -LsSf https://astral.sh/uv/install.sh | sh   <span class="c"># then open a new shell</span></pre></div>
+        <p class="muted">Then run the start command for your workspace, at the top of this page. Expect: hdr "100% tests passed, 0 tests failed out of 6"; ffc ends with <code>./out/test_int_runner</code> and exit code 0; t-digest "GATE PASSED (base)".</p></li>
+      <li><p><strong>Allow profiling, if you have root.</strong> Ubuntu ships a setting that refuses <code>perf</code>. Without root, skip this: flags 3 and 4 say what to record instead.</p>
+        <div class="term"><header><span>until the next boot</span></header><pre>sudo apt-get install -y linux-tools-common linux-tools-$(uname -r)
+cat /proc/sys/kernel/perf_event_paranoid          <span class="c"># 3 or 4 refuses perf</span>
+sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
       <li><p><strong>Save the shared server login</strong> in the private file the workspaces read. Never in the repository.</p>
         <div class="term"><header><span>~/.config/perf-agent-workspace/mcp.env</span></header><pre>mkdir -p ~/.config/perf-agent-workspace
 cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
