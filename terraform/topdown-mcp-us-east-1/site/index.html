@@ -75,6 +75,7 @@ a { color: inherit; text-underline-offset: 3px; }
 .signin button { font: 600 0.95rem var(--body); color: var(--mark-ink); background: var(--mark); border: 0; border-radius: 999px; padding: 0.7rem 1.2rem; cursor: pointer; }
 .signin p { flex: 1 1 16rem; min-width: 0; }
 .term .c.filled { color: var(--code-ink); }
+.agent { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2.5rem; }
 .cols > div { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
 .wrap { overflow-x: auto; }
@@ -169,31 +170,71 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   <span class="c"># then open a 
         <div class="term"><header><span>until the next boot</span></header><pre>sudo apt-get install -y linux-tools-common linux-tools-$(uname -r)
 cat /proc/sys/kernel/perf_event_paranoid          <span class="c"># 3 or 4 refuses perf</span>
 sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
-      <li><p><strong>Save the shared server login</strong> in the private file the workspaces read. Never in the repository.</p>
-        <div class="term"><header><span>~/.config/perf-agent-workspace/mcp.env</span></header><pre>mkdir -p ~/.config/perf-agent-workspace
-cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
-TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;after you sign in&gt;</span>
-TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;after you sign in&gt;</span>
-TOPDOWN_SHARED_PASSWORD=<span class="c">&lt;the password you sign in with&gt;</span>
-EOF
-chmod 600 ~/.config/perf-agent-workspace/mcp.env</pre></div></li>
-      <li><p><strong>Check the four MCP servers</strong> before you start an agent.</p>
-        <div class="term"><header><span>in the clone</span></header><pre>scripts/mcp-serve.sh check        <span class="c"># versions, and what is configured</span>
-scripts/topdown_shared.py status  <span class="c"># expect: configured true, reachable true</span></pre></div>
-        <p class="muted"><code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is the shared server. <code>pyroscope</code> will say "not configured": our profile server is not reachable from outside, so work from local folded files as the guide shows.</p></li>
-      <li><p><strong>Claude Code.</strong> Start it once in the clone and approve the project's MCP servers when it asks. Until you do, they show as "Pending approval".</p>
-        <div class="term"><header><span>Claude Code</span></header><pre>npm install -g @anthropic-ai/claude-code
-export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;after you sign in&gt;</span>
-claude                <span class="c"># approve the project servers, then /mcp to see them</span>
-claude mcp list       <span class="c"># all four should be listed</span></pre></div>
-        <p class="muted">The workspace pins a model in <code>.claude/settings.json</code>. If your key cannot use it, start with <code>claude --model &lt;model&gt;</code> and name the model in your report.</p></li>
-      <li><p><strong>Codex.</strong> Trust the project when Codex asks. It reads the project's <code>.codex/config.toml</code> only after that.</p>
-        <div class="term"><header><span>Codex</span></header><pre>npm install -g @openai/codex
-export OPENAI_API_KEY=<span class="c" data-fill="openai_api_key">&lt;after you sign in&gt;</span>
-printenv OPENAI_API_KEY | codex login --with-api-key
-codex                 <span class="c"># trust the project, then /mcp to see the servers</span></pre></div></li>
-      <li><p><strong>If a server is missing:</strong> an MCP server of your own with the same name (<code>cpu-perf</code> or <code>topdown</code>, for example) hides the project's. Remove or rename yours for the exercise.</p></li>
     </ol>
+  </section>
+
+  <section aria-labelledby="h-connect">
+    <h2 id="h-connect">Connect your agent</h2>
+    <p>Three MCP servers do the work. <code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is our server, where the baseline runs are and where you push yours.</p>
+    <div class="pick" role="group" aria-label="Agent">
+      <button type="button" id="agent-claude" data-agent="claude" aria-pressed="true">Claude Code</button>
+      <button type="button" id="agent-codex" data-agent="codex" aria-pressed="false">Codex</button>
+    </div>
+
+    <div class="agent" id="panel-claude">
+      <div class="term"><header><span>install and sign in</span></header><pre>npm install -g @anthropic-ai/claude-code
+export ANTHROPIC_API_KEY=<span class="c" data-fill="anthropic_api_key">&lt;after you sign in&gt;</span></pre></div>
+      <p><strong>In one of our workspaces</strong> the three servers are already in the repository. Save your login where the workspace reads it, start <code>claude</code> in the clone, and approve the project servers when it asks.</p>
+      <div class="term"><header><span>in the clone</span></header><pre>mkdir -p ~/.config/perf-agent-workspace
+cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
+TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>
+TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
+TOPDOWN_SHARED_PASSWORD=<span class="c">&lt;password&gt;</span>
+EOF
+chmod 600 ~/.config/perf-agent-workspace/mcp.env
+claude                <span class="c"># approve the project servers</span></pre></div>
+      <p><strong>Anywhere else</strong>, such as your own workspace, add them yourself. Run:</p>
+      <div class="term"><header><span>add the three servers</span></header><pre>claude mcp add cpu-perf -- uvx cpu-perf==0.1.1 serve
+claude mcp add topdown -- uvx --from topdown-profiler==0.3.3 topdown mcp-serve
+claude mcp add --transport http topdown-shared <span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span> \
+  --header "Authorization: Basic $(printf %s '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c">&lt;password&gt;</span>' | base64 -w0)"</pre></div>
+      <div class="term"><header><span>check</span></header><pre>claude mcp list       <span class="c"># cpu-perf, topdown and topdown-shared: connected</span></pre></div>
+      <p class="muted">Inside a session, <code>/mcp</code> shows the same list. The workspace pins a model in <code>.claude/settings.json</code>; if your key cannot use it, start with <code>claude --model &lt;model&gt;</code> and name the model in your report.</p>
+    </div>
+
+    <div class="agent" id="panel-codex" hidden>
+      <div class="term"><header><span>install and sign in</span></header><pre>npm install -g @openai/codex
+export OPENAI_API_KEY=<span class="c" data-fill="openai_api_key">&lt;after you sign in&gt;</span>
+printenv OPENAI_API_KEY | codex login --with-api-key</pre></div>
+      <p><strong>In one of our workspaces</strong> the three servers are already in the repository. Save your login where the workspace reads it, start <code>codex</code> in the clone, and trust the project when it asks. Codex reads the project's servers only after that.</p>
+      <div class="term"><header><span>in the clone</span></header><pre>mkdir -p ~/.config/perf-agent-workspace
+cat > ~/.config/perf-agent-workspace/mcp.env &lt;&lt;'EOF'
+TOPDOWN_SHARED_URL=<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>
+TOPDOWN_SHARED_USER=<span class="c" data-fill="user">&lt;user&gt;</span>
+TOPDOWN_SHARED_PASSWORD=<span class="c">&lt;password&gt;</span>
+EOF
+chmod 600 ~/.config/perf-agent-workspace/mcp.env
+codex                 <span class="c"># trust the project</span></pre></div>
+      <p><strong>Anywhere else</strong>, such as your own workspace, add them yourself. Run:</p>
+      <div class="term"><header><span>add the three servers</span></header><pre>codex mcp add cpu-perf -- uvx cpu-perf==0.1.1 serve
+codex mcp add topdown -- uvx --from topdown-profiler==0.3.3 topdown mcp-serve
+cat >> ~/.codex/config.toml &lt;&lt;'EOF'
+
+[mcp_servers.topdown-shared]
+url = "<span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span>"
+env_http_headers = { Authorization = "TOPDOWN_SHARED_AUTH" }
+EOF
+export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c">&lt;password&gt;</span>' | base64 -w0)"</pre></div>
+      <div class="term"><header><span>check</span></header><pre>codex mcp list        <span class="c"># cpu-perf, topdown and topdown-shared</span></pre></div>
+      <p class="muted">Inside a session, <code>/mcp</code> shows the same list. Keep <code>TOPDOWN_SHARED_AUTH</code> exported in the shell you start Codex from.</p>
+    </div>
+
+    <ul>
+      <li><strong>Check the servers without an agent:</strong> in a clone, <code>scripts/mcp-serve.sh check</code> prints the versions and what is configured, and <code>scripts/topdown_shared.py status</code> should say <code>reachable: true</code>.</li>
+      <li><strong>A fourth server, <code>pyroscope</code>,</strong> is listed in our workspaces and says "not configured". Our profile server is not reachable from outside; work from local folded files as the guide shows.</li>
+      <li><strong>If a server is missing:</strong> a server of your own with the same name hides the project's. Remove or rename yours for the exercise.</li>
+      <li><strong>The password in these commands</strong> lands in your shell history and your agent's settings file. Keep both off anything you hand in.</li>
+    </ul>
   </section>
 
   <section aria-labelledby="h-hand">
@@ -262,7 +303,7 @@ codex                 <span class="c"># trust the project, then /mcp to see the 
             '#   an AGENTS.md or a skills file', '#   an A/A baseline with a measured noise floor', '# Borrow freely from ours:', 'git clone --recurse-submodules ' + org + 'hdr-agent-workspace.git'],
       next: 'The same five flags apply. Flag 3 compares against a baseline you collect yourself, and flag 4 is optional.' }
   };
-  var cmd = document.getElementById('cmd'), buttons = document.querySelectorAll('.pick button'), current = 'hdr';
+  var cmd = document.getElementById('cmd'), buttons = document.querySelectorAll('.pick button[data-ws]'), current = 'hdr';
   function oneLine(lines) { return lines[0].charAt(0) === '#' ? lines.join('\n') : lines.join(' && \\\n  '); }
   function show(ws) {
     if (!WS[ws]) ws = 'hdr';
@@ -298,6 +339,18 @@ codex                 <span class="c"># trust the project, then /mcp to see the 
   try { saved = localStorage.getItem('ctf-flags') || ''; ws = localStorage.getItem('ctf-ws') || 'hdr'; } catch (e) {}
   boxes.forEach(function (b, i) { if (saved.charAt(i) === '1') b.checked = true; b.addEventListener('change', count); });
   show(ws); count();
+
+  var agents = document.querySelectorAll('.pick button[data-agent]');
+  function agent(name) {
+    agents.forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.agent === name)); });
+    document.getElementById('panel-claude').hidden = name !== 'claude';
+    document.getElementById('panel-codex').hidden = name !== 'codex';
+    try { localStorage.setItem('ctf-agent', name); } catch (e) {}
+  }
+  agents.forEach(function (b) { b.addEventListener('click', function () { agent(b.dataset.agent); }); });
+  var savedAgent = 'claude';
+  try { savedAgent = localStorage.getItem('ctf-agent') || 'claude'; } catch (e) {}
+  agent(savedAgent === 'codex' ? 'codex' : 'claude');
 
   var msg = document.getElementById('signin-msg');
   document.getElementById('signin').addEventListener('click', function () {
