@@ -47,8 +47,7 @@ the user-data, which replaces the instance. Without `alarm_email` the alarms not
    `terraform output -raw public_ip`, and a CAA record limiting issuance to Let's Encrypt:
    ```bash
    IP=$(AWS_PROFILE=bench terraform output -raw public_ip)
-   ZONE=$(aws route53 list-hosted-zones-by-name --profile <cto-profile> --dns-name cto.redislabs.com \
-     --query "HostedZones[?Name=='cto.redislabs.com.' && !Config.PrivateZone].Id | [0]" --output text)
+   ZONE=ZK1JLBV34DJVR      # cto.redislabs.com, public; check: aws route53 get-hosted-zone --profile <cto-profile> --id $ZONE
    aws route53 change-resource-record-sets --profile <cto-profile> --hosted-zone-id "$ZONE" --change-batch "$(jq -n --arg ip "$IP" '{Changes: [
      {Action: "CREATE", ResourceRecordSet: {Name: "topdown.cto.redislabs.com.", Type: "A", TTL: 300, ResourceRecords: [{Value: $ip}]}},
      {Action: "CREATE", ResourceRecordSet: {Name: "topdown.cto.redislabs.com.", Type: "CAA", TTL: 300,
