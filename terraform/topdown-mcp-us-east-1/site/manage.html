@@ -75,7 +75,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
   <section id="board" hidden>
     <div class="wrap"><table>
-      <thead><tr><th>Candidate</th><th>Email</th><th>Workspace</th><th>Expires</th><th>Keys</th><th>Spend</th><th>First sign-in</th><th>Last sign-in</th><th>Sign-ins</th><th>Copied</th><th>Summary</th><th>Uploads</th><th></th></tr></thead>
+      <thead><tr><th>Candidate</th><th>Email</th><th>Workspace</th><th>Expires</th><th>Keys</th><th>Spend</th><th>First sign-in</th><th>Last sign-in</th><th>Sign-ins</th><th>Copied</th><th>Repo</th><th>Summary</th><th>Uploads</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <p class="muted" id="board-msg" aria-live="polite"></p>
@@ -170,6 +170,7 @@ a { color: inherit; text-underline-offset: 3px; }
       cell(tr, when(c.first_login) || 'never', c.first_login ? '' : 'never');
       cell(tr, when(c.last_login) || 'never', c.last_login ? '' : 'never');
       cell(tr, String(c.logins)); cell(tr, String(c.copies));
+      var rc = cell(tr, c.repo ? '' : '—'); if (c.repo && /^https:\/\//.test(c.repo)) { var ra = document.createElement('a'); ra.href = c.repo; ra.textContent = 'open'; ra.rel = 'noopener noreferrer'; ra.target = '_blank'; ra.title = c.repo; rc.appendChild(ra); }
       cell(tr, c.summary_bytes ? (c.summary_bytes / 1024).toFixed(1) + ' KB' : '—');
       cell(tr, c.uploads.length ? String(c.uploads.length) : '—');
       var acts = cell(tr, '', 'acts');
@@ -185,7 +186,7 @@ a { color: inherit; text-underline-offset: 3px; }
       }));
       rows.appendChild(tr);
     });
-    if (!data.candidates.length) { var tr = document.createElement('tr'); cell(tr, 'No candidates yet. Add one below.').colSpan = 13; rows.appendChild(tr); }
+    if (!data.candidates.length) { var tr = document.createElement('tr'); cell(tr, 'No candidates yet. Add one below.').colSpan = 14; rows.appendChild(tr); }
     var sel = $('f-workspace'); if (!sel.options.length) data.workspaces.forEach(function (w) { var o = document.createElement('option'); o.value = o.textContent = w; sel.appendChild(o); });
   }
   function fail(e) { $('board-msg').textContent = e.message || 'The server did not answer.'; }

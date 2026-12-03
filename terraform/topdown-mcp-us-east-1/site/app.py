@@ -66,6 +66,7 @@ DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
 KEY = re.compile(r'[A-Za-z0-9_-]{20,400}')
 PROJECT = re.compile(r'proj_[A-Za-z0-9_-]{6,60}')
 HASH = re.compile(r'\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}')
+REPO = re.compile(r'https://[^\s"<>\\]{4,300}')
 FILENAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}')
 EVENT_TYPES = {'copy', 'agent', 'workspace', 'flag'}
 DETAIL = re.compile(r'[\w .:/()+-]{0,80}')
@@ -103,14 +104,17 @@ def load_state(user):
     state.setdefault('last_login', None)
     state.setdefault('logins', 0)
     state.setdefault('events', [])
+    state.setdefault('repo', '')
     return state
 
 
-def record(user, kind, detail=''):
+def record(user, kind, detail='', repo=None):
     """Append one event to the user's state. Serialised: the state is read, changed and written whole."""
     with lock:
         state = load_state(user)
         t = now()
+        if repo is not None:
+            state['repo'] = repo
         if kind == 'login':
             state['first_login'] = state['first_login'] or t
             state['last_login'] = t
@@ -280,6 +284,7 @@ def list_candidates():
             'openai_project_id': value.get('openai_project_id', ''),
             'spend_usd': (round(spend.get(value['openai_project_id'], 0.0), 2)
                           if value.get('openai_project_id') and not _spend['note'] else None),
+            'repo': state['repo'],
             'first_login': state['first_login'], 'last_login': state['last_login'], 'logins': state['logins'],
             'copies': len(copies), 'copied': sorted({e['detail'] for e in copies}),
             'events': state['events'][-100:],
@@ -533,6 +538,7 @@ class Handler(BaseHTTPRequestHandler):
             summary = get_object('summary/%s.md' % user)
             me['summary'] = summary.decode() if summary else ''
             me['uploads'] = uploads_of(user)
+            me['repo'] = load_state(user)['repo']
             return self.send(200, me)
         if method == 'POST' and route == 'live':
             # The candidate's own password, sent again in the body: this service never sees the one nginx
@@ -553,6 +559,12 @@ class Handler(BaseHTTPRequestHandler):
             if kind not in EVENT_TYPES or not isinstance(detail, str) or not DETAIL.fullmatch(detail):
                 raise Refuse(400, 'unknown event')
             record(user, kind, detail)
+            return self.send(200, {'ok': True})
+        if method == 'PUT' and route == 'repo':
+            url = self.json_body().get('url')
+            if not isinstance(url, str) or not (url == '' or REPO.fullmatch(url)):
+                raise Refuse(400, 'the link must start with https:// and have no spaces')
+            record(user, 'repo', 'saved' if url else 'cleared', repo=url)
             return self.send(200, {'ok': True})
         if method == 'PUT' and route == 'summary':
             data = self.body(MAX_SUMMARY)
