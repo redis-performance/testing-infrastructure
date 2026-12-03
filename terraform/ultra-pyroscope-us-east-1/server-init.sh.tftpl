@@ -378,6 +378,15 @@ server {
         proxy_pass http://pyroscope;
     }
 
+    # Readiness, for clients that check before they push (the agent workspaces' scripts do). Push users only.
+    location = /ready {
+        limit_except GET { deny all; }
+        auth_basic           "pyroscope-push";
+        auth_basic_user_file /etc/nginx/htpasswd/push;
+        limit_req zone=push_ip burst=100 nodelay;
+        proxy_pass http://pyroscope;
+    }
+
     # Read: the Grafana datasource (read credentials, only from the allowed sources), candidates and
     # managers (from anywhere; see the maps above for the tenant).
     location ~ ^/(querier\.v1\.QuerierService/[A-Za-z]+|settings\.v1\.SettingsService/Get|capabilities\.v1\.FeatureFlagsService/[A-Za-z]+)\$ {
