@@ -5,8 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <style>body{margin:0}[hidden]{display:none!important}</style>
-</head>
-<body>
 <title>Conquer the Flag</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
@@ -226,6 +224,8 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+</head>
+<body>
 
 <div class="shell" id="shell">
 <nav class="rail" aria-label="Sections">
@@ -384,7 +384,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="band-body">
     <div class="note">
       <p><strong>On macOS or Windows?</strong> The commands below are for Ubuntu. Ask your agent to work out the equivalent for your system (packages, compiler, profiler) and check what it does. That is part of the exercise, not a detour. Write down what you had to change: it goes in your executive summary.</p>
-      <p><strong><code>perf</code> and hardware counters are Linux only.</strong> We do not expect them on macOS. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>) and skip the top-down breakdown: step 3 of challenge 1 says what to record instead. Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
+      <p><strong><code>perf</code> and our top-down breakdown are Linux only.</strong> We do not expect them on macOS or Windows. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>; on Windows, WSL 2 is the shortest way to a Linux setup) and skip the top-down breakdown: step 3 of challenge 1 says what to record instead. Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
     </div>
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
@@ -528,7 +528,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <li><label class="pennant"><input type="checkbox" id="flag-3"><span>3</span></label>
         <div><h3>Profile the baseline and compare it with ours</h3>
         <p>For the benchmark row you will target, collect a sampling profile and a top-down breakdown. Compare them with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. Push your profile to your private space on the profile server, and your top-down run to the shared server, labelled <code>experiment=&lt;your experiment id&gt;</code>; find our baseline runs there.</p>
-        <p>If your machine refuses hardware counters, or has no <code>perf</code> at all (macOS): record the command, the error and the setting, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
+        <p>If your machine refuses hardware counters, or has no <code>perf</code> at all (macOS, Windows): record the command, the error and the setting, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
         <p class="proof"><strong>Evidence:</strong> your numbers beside ours, the run id on the shared server (or the query you ran and why you could not push), and one sentence on what the profile tells you to try.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-4"><span>4</span></label>
         <div><h3>Run the population round</h3>
@@ -691,13 +691,13 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     return ['git clone --recurse-submodules ' + org + repo + '.git', 'cd ' + repo].concat(lines);
   }
   var WS = {
-    hdr: { what: 'HdrHistogram_c: latency histogram recording and percentile queries', cap: '4 hours', file: 'hdr-agent-workspace',
+    hdr: { what: 'HdrHistogram_c: latency histogram recording and percentile queries', cap: 'about 4 hours', file: 'hdr-agent-workspace',
       cmd: start('hdr-agent-workspace', ['COMPILER=gcc scripts/build-bench.sh', 'ctest --test-dir HdrHistogram_c/build/gcc --output-on-failure']),
       next: 'Builds the benchmark drivers and runs the gate (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' },
-    ffc: { what: 'ffc: a C float parser, measured inside a number-parsing harness', cap: '4 hours', file: 'ffc-agent-workspace',
+    ffc: { what: 'ffc: a C float parser, measured inside a number-parsing harness', cap: 'about 4 hours', file: 'ffc-agent-workspace',
       cmd: start('ffc-agent-workspace', ['scripts/build-bench.sh', 'make -C ffc test']),
       next: 'Patches and verifies the harness, builds it, and runs the first gate stage (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' },
-    tdigest: { what: 't-digest-c: quantile sketches, seven benchmark families', cap: '4 hours', file: 't-digest-agent-workspace',
+    tdigest: { what: 't-digest-c: quantile sketches, seven benchmark families', cap: 'about 4 hours', file: 't-digest-agent-workspace',
       cmd: start('t-digest-agent-workspace', ['FUZZ=1 scripts/perf-gate.sh base', 'scripts/perf-build.sh base']),
       next: 'Runs the gate on unchanged code and builds the baseline (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' }
   };
@@ -948,11 +948,26 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       document.getElementById('live-checks').textContent = '';
     }
     var box = document.getElementById('live'), note = document.getElementById('live-msg');
+    // The panel sits above the section the click came from. While it reloads its height is held, and when its
+    // content changes the scroll position is corrected by what the next section moved (where the browser has not).
+    var below = document.getElementById('ground');
+    function steady(change) {
+      if (!keep) { change(); return; }
+      var before = below.getBoundingClientRect().top; change(); box.style.minHeight = '';
+      var moved = below.getBoundingClientRect().top - before;
+      if (moved && before < window.innerHeight) window.scrollBy(0, moved);
+    }
+    function clear() {
+      ['live-runs-box', 'live-funnel-box', 'live-flame-box'].forEach(function (id) { document.getElementById(id).hidden = true; });
+      document.getElementById('live-checks').textContent = ''; document.getElementById('live-local').hidden = true;
+    }
+    if (keep && !box.hidden) box.style.minHeight = box.offsetHeight + 'px';
     box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
     api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password, workspace: liveWs }) }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'no answer'); return j; });
     }).then(function (d) {
       if (seq !== liveSeq) return;
+      steady(function () {
       var t = d.topdown || {}, p = d.profile || {}, problems = [], list = document.getElementById('live-checks');
       list.textContent = '';
       (d.checks || []).forEach(function (c) {
@@ -981,7 +996,8 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
         if (!p.error) problems.push('Profile server: no reference profile in the last ' + (p.days || 30) + ' days.');
       }
       note.textContent = problems.length ? problems.join(' ') : 'This is real data, read just now from the shared top-down server and the profile server with your user and password. Nothing here is a screenshot.';
-    }).catch(function (e) { if (seq !== liveSeq) return; note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; });
+      });
+    }).catch(function (e) { if (seq !== liveSeq) return; steady(function () { clear(); note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; }); });
   }
 
   document.getElementById('signin-form').addEventListener('submit', function (ev) {
@@ -1021,4 +1037,5 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   });
 })();
 </script>
-</body></html>
+</body>
+</html>
