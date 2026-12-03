@@ -19,6 +19,7 @@ REGION=$REGION
 HOST_NAME=$HOST_NAME
 SSM_PREFIX=$SSM_PREFIX
 TENANTS="$TENANTS"
+SITE_BUCKET=${site_bucket}
 ENV
 
 export DEBIAN_FRONTEND=noninteractive
@@ -143,6 +144,57 @@ ReadWritePaths=/var/lib/topdown /var/log/topdown-mcp.log
 WantedBy=multi-user.target
 UNIT
 
+# --- The exercise API (site/app.py, copied from S3 by topdown-site) ---------------------------------
+# Its own user; reads the candidates' key files through the nginx group; AWS access is the instance role.
+id ctf >/dev/null 2>&1 || useradd --system --home-dir /var/lib/ctf --shell /usr/sbin/nologin ctf
+install -d -m 0750 -o ctf -g ctf /var/lib/ctf /var/lib/ctf/spool
+install -d -m 0755 /opt/ctf /opt/ctf/app
+[ -x /opt/ctf/venv/bin/python ] || python3 -m venv /opt/ctf/venv
+/opt/ctf/venv/bin/pip install --quiet --disable-pip-version-check 'boto3==${boto3_version}'
+cat > /etc/systemd/system/ctf-api.service <<'UNIT'
+[Unit]
+Description=Conquer the Flag API (127.0.0.1:8001, behind nginx)
+After=network-online.target
+Wants=network-online.target
+ConditionPathExists=/opt/ctf/app/app.py
+
+[Service]
+User=ctf
+Group=ctf
+SupplementaryGroups=nginx
+EnvironmentFile=/etc/default/topdown-mcp
+Environment=HOME=/var/lib/ctf
+ExecStart=/opt/ctf/venv/bin/python /opt/ctf/app/app.py
+Restart=always
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=yes
+LockPersonality=yes
+MemoryMax=512M
+ReadWritePaths=/var/lib/ctf
+
+[Install]
+WantedBy=multi-user.target
+UNIT
+# A manager changed a candidate: reload the credentials now instead of at the next timer run.
+cat > /etc/systemd/system/topdown-credentials.path <<'UNIT'
+[Unit]
+Description=Reload the credentials when the exercise API asks
+[Path]
+PathModified=/var/lib/ctf/reload
+Unit=topdown-credentials.service
+[Install]
+WantedBy=multi-user.target
+UNIT
+
 # --- nginx: TLS, per-tenant credentials, one path -----------------------------------------------------
 mkdir -p /etc/systemd/system/nginx.service.d
 cat > /etc/systemd/system/nginx.service.d/topdown-mcp.conf <<'UNIT'
@@ -152,7 +204,8 @@ RequiresMountsFor=/data
 Restart=on-failure
 RestartSec=5
 UNIT
-mkdir -p /etc/nginx/htpasswd /var/www/acme /etc/nginx/topdown
+mkdir -p /etc/nginx/htpasswd /var/www/acme /etc/nginx/topdown /var/www/ctf/public
+install -d -m 0750 -o root -g nginx /var/www/ctf/me
 [ -e /etc/nginx/htpasswd/mcp ] || install -m 0640 -o root -g nginx /dev/null /etc/nginx/htpasswd/mcp
 cat > /usr/local/sbin/topdown-credentials <<'SCRIPT'
 #!/bin/bash
@@ -160,6 +213,12 @@ cat > /usr/local/sbin/topdown-credentials <<'SCRIPT'
 #   htpasswd/<tenant>  the htpasswd lines of the tenant's users, <tenant>-1 and <tenant>-2. Only SHA-512
 #                      crypt lines for those two users are accepted. A missing parameter contributes no users
 #                      (deleting it revokes them; every parameter missing: every request fails, closed).
+#   candidates/<id>    one exercise candidate: a JSON object {workspace, htpasswd, expires, anthropic_api_key,
+#                      openai_api_key}. The candidate logs in as c-<id>, pushes runs as tenant c-<id>, and
+#                      reads their own keys at /conquer-the-flag/me.json. An invalid or expired one is
+#                      skipped (logged by id only); deleting the parameter removes the login and the keys.
+#   htpasswd/admin     the managers of the exercise, admin-1 and admin-2: same rule as a tenant's users. They
+#                      manage candidates at /conquer-the-flag/manage/ and get no tenant on /mcp.
 #   dsn                the PostgreSQL DSN the server stores runs in. Missing: the server stays stopped.
 # Any other SSM error, or a rejected value, keeps what is in place.
 set -u
@@ -171,7 +230,7 @@ get() { aws ssm get-parameter --region "$REGION" --with-decryption --name "$SSM_
 f=/etc/nginx/htpasswd/mcp
 new=""
 keep=0
-for t in $TENANTS; do
+for t in $TENANTS admin; do
   if ! v=$(get "htpasswd/$t"); then
     if grep -q ParameterNotFound "$err"; then v=""; else
       echo "topdown-credentials: $t: SSM error, keeping the current users: $(head -c 300 "$err")"
@@ -184,6 +243,47 @@ for t in $TENANTS; do
   fi
   new="$new$v"$'\n'
 done
+# Candidates. Nothing of a candidate's value is ever printed.
+me=/var/www/ctf/me
+if [ "$keep" = 0 ]; then
+  if out=$(aws ssm get-parameters-by-path --region "$REGION" --with-decryption --path "$SSM_PREFIX/candidates" \
+    --query 'Parameters[].[Name,Value]' --output json 2>"$err"); then
+    cand=$(printf '%s' "$out" | jq -c --arg p "$SSM_PREFIX/candidates/" --arg today "$(date -u +%F)" --arg ws "$TENANTS" '
+      [ .[] | {id: (.[0] | ltrimstr($p)), v: (.[1] | try fromjson catch null)}
+        | select(.id | test("^[a-z][a-z0-9]{2,15}$"))
+        | select(.v | type == "object")
+        | select((.v.htpasswd // "" | test("^\\$6\\$[./A-Za-z0-9]{1,16}\\$[./A-Za-z0-9]{86}$"))
+            and (.v.expires // "" | test("^[0-9]{4}-[0-9]{2}-[0-9]{2}$")) and .v.expires >= $today
+            and ((.v.workspace // "") as $w | ($ws | split(" ") | index($w)) != null)
+            and ([.v.anthropic_api_key, .v.openai_api_key]
+                 | all(. == null or (type == "string" and test("^[A-Za-z0-9_-]{20,400}$")))))
+        | {user: ("c-" + .id), htpasswd: .v.htpasswd,
+           page: {user: ("c-" + .id), workspace: .v.workspace, expires: .v.expires,
+                  anthropic_api_key: (.v.anthropic_api_key // ""), openai_api_key: (.v.openai_api_key // "")}} ]') || cand=""
+    if [ -z "$cand" ]; then
+      echo "topdown-credentials: candidates: unreadable answer from SSM, keeping the current users"; keep=1
+    else
+      total=$(printf '%s' "$out" | jq length); n=$(printf '%s' "$cand" | jq length)
+      [ "$total" = "$n" ] || echo "topdown-credentials: candidates: $((total - n)) of $total skipped (invalid or expired)"
+      new="$new$(printf '%s' "$cand" | jq -r '.[] | .user + ":" + .htpasswd')"$'\n'
+      i=0
+      while [ "$i" -lt "$n" ]; do
+        u=$(printf '%s' "$cand" | jq -r ".[$i].user")
+        printf '%s' "$cand" | jq -c ".[$i].page" > "$me/.$u.tmp" && chown root:nginx "$me/.$u.tmp" &&
+          chmod 0640 "$me/.$u.tmp" && mv "$me/.$u.tmp" "$me/$u.json"
+        i=$((i + 1))
+      done
+      for page in "$me"/c-*.json; do
+        [ -e "$page" ] || continue
+        u=$(basename "$page" .json)
+        printf '%s' "$cand" | jq -e --arg u "$u" 'any(.[]; .user == $u)' >/dev/null || rm -f "$page"
+      done
+    fi
+  else
+    echo "topdown-credentials: candidates: SSM error, keeping the current users: $(head -c 300 "$err")"
+    keep=1
+  fi
+fi
 if [ "$keep" = 0 ]; then
   new=$(printf '%s' "$new" | sed '/^$/d')
   if [ "$new" != "$(cat "$f" 2>/dev/null)" ]; then
@@ -234,6 +334,8 @@ map \$remote_user \$topdown_tenant {
     ${t}-1  ${t};
     ${t}-2  ${t};
 %{ endfor ~}
+    # An exercise candidate is their own tenant.
+    "~^c-[a-z][a-z0-9]{2,15}\$"  \$remote_user;
 }
 # Limits key on the client IP: \$remote_user isn't verified before auth_basic runs.
 limit_req_zone  \$binary_remote_addr zone=mcp_ip:10m rate=20r/s;
@@ -281,12 +383,93 @@ server {
         proxy_pass http://topdown;
     }
 
+    # The exercise page: public, static, no secrets in it.
+    location = /conquer-the-flag { return 301 /conquer-the-flag/; }
+    location = /conquer-the-flag/ {
+        limit_except GET { deny all; }
+        root /var/www/ctf/public;
+        try_files /index.html =404;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
+    }
+    # A candidate's own keys: the file named after the authenticated user, never cached. A tenant user has
+    # no such file (404).
+    location = /conquer-the-flag/me.json {
+        limit_except GET { deny all; }
+        auth_basic           "topdown";
+        auth_basic_user_file /etc/nginx/htpasswd/mcp;
+        limit_req zone=mcp_ip burst=20 nodelay;
+        root /var/www/ctf/me;
+        try_files /\$remote_user.json =404;
+        default_type application/json;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Cache-Control "no-store" always;
+    }
+
+    # The manager's page: public and static like the candidates' page; everything it shows comes from the
+    # API with a manager's login.
+    location = /conquer-the-flag/manage { return 301 /conquer-the-flag/manage/; }
+    location = /conquer-the-flag/manage/ {
+        limit_except GET { deny all; }
+        root /var/www/ctf/public;
+        try_files /manage.html =404;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        add_header Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'" always;
+    }
+    # The exercise API: every request authenticated here, the user named to the API, the client's
+    # Authorization stopped. Uploads are streamed.
+    location ^~ /conquer-the-flag/api/ {
+        limit_except GET POST PUT DELETE { deny all; }
+        auth_basic           "topdown";
+        auth_basic_user_file /etc/nginx/htpasswd/mcp;
+        limit_req zone=mcp_ip burst=60 nodelay;
+        client_max_body_size 300m;
+        client_body_timeout  120s;
+        proxy_http_version 1.1;
+        proxy_set_header Connection      "";
+        proxy_set_header Host            \$host;
+        proxy_set_header X-Ctf-User      \$remote_user;
+        proxy_set_header Authorization   "";
+        proxy_set_header X-Forwarded-For "";
+        proxy_request_buffering off;
+        proxy_read_timeout      300s;
+        proxy_send_timeout      300s;
+        add_header Strict-Transport-Security "max-age=31536000" always;
+        proxy_pass http://127.0.0.1:8001;
+    }
+
     # Nothing else is served.
     location / { return 403; }
 }
 # Another (or no) name: no handshake; the right name with another Host header: 421.
 server { listen 443 ssl default_server; ssl_reject_handshake on; return 421; }
 NGX
+
+cat > /usr/local/sbin/topdown-site <<'SCRIPT'
+#!/bin/bash
+# The exercise pages and the API's code come from S3 (Terraform uploads them), so changing them doesn't
+# replace this instance. The API restarts when its code changed.
+set -u
+. /etc/default/topdown-mcp
+[ -n "$SITE_BUCKET" ] || exit 0
+fetch() {  # fetch <key> <destination> <mode>: 0 when the destination changed
+  aws s3 cp --only-show-errors --region "$REGION" "s3://$SITE_BUCKET/$1" "$2.new" || { rm -f "$2.new"; return 1; }
+  [ -s "$2.new" ] || { rm -f "$2.new"; return 1; }
+  if cmp -s "$2.new" "$2"; then rm -f "$2.new"; return 1; fi
+  chmod "$3" "$2.new" && mv "$2.new" "$2"
+}
+fetch index.html /var/www/ctf/public/index.html 0644
+fetch manage.html /var/www/ctf/public/manage.html 0644
+if fetch app.py /opt/ctf/app/app.py 0644; then systemctl restart ctf-api; fi
+systemctl is-active --quiet ctf-api || systemctl start ctf-api
+exit 0
+SCRIPT
+chmod 0755 /usr/local/sbin/topdown-site
 
 cat > /usr/local/sbin/topdown-tls <<'SCRIPT'
 #!/bin/bash
@@ -345,7 +528,7 @@ put CertDaysLeft "$days"
 SCRIPT
 chmod 0755 /usr/local/sbin/topdown-watchdog
 
-for job in credentials:5min tls:10min watchdog:1min; do
+for job in credentials:5min tls:10min watchdog:1min site:5min; do
   name=$${job%%:*}; every=$${job##*:}
   cat > /etc/systemd/system/topdown-$name.service <<UNIT
 [Unit]
@@ -396,11 +579,13 @@ JSON
 
 # --- Start ------------------------------------------------------------------------------------------
 systemctl daemon-reload
-systemctl enable topdown-mcp.service
+systemctl enable topdown-mcp.service ctf-api.service
 nginx -t
 systemctl enable nginx
 systemctl restart nginx
 /usr/local/sbin/topdown-credentials || true
-for name in credentials tls watchdog; do systemctl enable --now topdown-$name.timer; done
+/usr/local/sbin/topdown-site || true
+for name in credentials tls watchdog site; do systemctl enable --now topdown-$name.timer; done
+systemctl enable --now topdown-credentials.path
 /usr/local/sbin/topdown-tls || true
 echo "server-init: done $(date -u +%FT%TZ)"

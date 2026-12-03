@@ -22,6 +22,32 @@ data "aws_iam_policy_document" "server" {
     actions   = ["ssm:GetParameter", "ssm:GetParametersByPath"]
     resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/*"]
   }
+  # The exercise pages and the API's code (read), and what candidates produce (state, summaries, uploads).
+  statement {
+    actions   = ["s3:GetObject"]
+    resources = ["${aws_s3_bucket.site.arn}/*"]
+  }
+  statement {
+    actions = ["s3:PutObject"]
+    resources = [
+      "${aws_s3_bucket.site.arn}/state/*",
+      "${aws_s3_bucket.site.arn}/summary/*",
+      "${aws_s3_bucket.site.arn}/uploads/*",
+    ]
+  }
+  statement {
+    actions   = ["s3:ListBucket"]
+    resources = [aws_s3_bucket.site.arn]
+  }
+  # A manager adds, changes and removes candidates from the manage page.
+  statement {
+    actions = ["ssm:PutParameter", "ssm:DeleteParameter"]
+    resources = [
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/candidates/*",
+      # The candidates' htpasswd lines, published for the profile server (ultra-pyroscope-us-east-1).
+      "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/shared/*",
+    ]
+  }
   statement {
     actions = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
     resources = [
