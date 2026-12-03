@@ -646,9 +646,15 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   };
   var cmd = document.getElementById('cmd'), buttons = document.querySelectorAll('.pick button[data-ws]'), current = 'hdr';
   function oneLine(lines) { return lines[0].charAt(0) === '#' ? lines.join('\n') : lines.join(' && \\\n  '); }
+  var liveWs = 'hdr';   // the workspace the live panel and the hints follow: the last one picked
   function show(ws) {
     if (!WS[ws]) ws = 'hdr';
     current = ws; var w = WS[ws];
+    if (ws !== 'own') {
+      var changed = liveWs !== ws; liveWs = ws;
+      document.querySelectorAll('[data-fill="workspace"]').forEach(function (el) { el.textContent = ws; el.classList.add('filled'); });
+      if (changed && typeof livePassword !== 'undefined' && livePassword) loadLive(livePassword);
+    }
     cmd.textContent = oneLine(w.cmd);
     document.getElementById('ws-what').textContent = w.what;
     document.getElementById('ws-cap').textContent = w.cap;
@@ -854,7 +860,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     livePassword = password;
     var box = document.getElementById('live'), note = document.getElementById('live-msg');
     box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
-    api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password }) }).then(function (r) {
+    api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password, workspace: liveWs }) }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'no answer'); return j; });
     }).then(function (d) {
       var t = d.topdown || {}, p = d.profile || {}, problems = [], list = document.getElementById('live-checks');
@@ -898,7 +904,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       return r.json();
     }).then(function (me) {
       auth = header;
-      me.url = location.origin + '/mcp';
+      me.url = location.origin + '/mcp'; delete me.workspace;
       me.api = location.origin + location.pathname.replace(/[^\/]*$/, '') + 'api';
       me.password = password;
       document.querySelectorAll('[data-fill]').forEach(function (el) {
@@ -908,8 +914,6 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       var hasClaude = !!me.anthropic_api_key;
       document.getElementById('agent-claude').hidden = !hasClaude;
       agent(hasClaude && savedAgent === 'claude' ? 'claude' : 'codex');
-      var ws = { hdr: 'hdr', ffc: 'ffc', tdigest: 'tdigest' }[me.workspace];
-      if (ws) show(ws);
       [sumText, sumSave, upFiles, upGo, repoUrl, repoSave].forEach(function (el) { el.disabled = false; });
       document.getElementById('shell').classList.add('authed');
       document.getElementById('rail-auth-text').textContent = 'Signed in as ' + me.user;

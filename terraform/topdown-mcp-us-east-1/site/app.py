@@ -221,8 +221,12 @@ def save_candidate(body):
                 value.pop(field, None)
             else:
                 value[field] = v
-    if 'workspace' not in value or 'expires' not in value:
-        raise Refuse(400, 'a new candidate needs a workspace and an expiry date')
+    # No workspace is assigned any more: the candidate picks on the page. One is still stored, because the
+    # credential loader on the server accepts only candidates that name one.
+    if value.get('workspace') not in TENANTS and TENANTS:
+        value['workspace'] = TENANTS[0]
+    if 'expires' not in value:
+        raise Refuse(400, 'a new candidate needs an expiry date')
     password = None
     if current is None or body.get('new_password') is True or 'htpasswd' not in value:
         password = secrets.token_urlsafe(24)
@@ -543,7 +547,8 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'POST' and route == 'live':
             # The candidate's own password, sent again in the body: this service never sees the one nginx
             # checked. It is used for these two calls and kept nowhere.
-            password = self.json_body().get('password')
+            body = self.json_body()
+            password = body.get('password')
             if not isinstance(password, str) or not 1 <= len(password) <= 200:
                 raise Refuse(400, 'send your password to load the live data')
             try:
@@ -552,7 +557,8 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 raise Refuse(404, 'this login has no candidate page yet')
             record(user, 'live')
-            return self.send(200, live(user, password, me.get('workspace', ''), me.get('openai_api_key', '')))
+            workspace = body.get('workspace') if body.get('workspace') in TENANTS else me.get('workspace', '')
+            return self.send(200, live(user, password, workspace, me.get('openai_api_key', '')))
         if method == 'POST' and route == 'event':
             body = self.json_body()
             kind, detail = body.get('type'), body.get('detail', '')
