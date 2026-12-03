@@ -224,6 +224,8 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
+</head>
+<body>
 
 <div class="shell" id="shell">
 <nav class="rail" aria-label="Sections">
@@ -247,7 +249,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <p class="eyebrow">Redis performance · agent workspace exercise</p>
     <h1>Conquer the Flag</h1>
     <p class="lede"><strong>The goal:</strong> show that you understand how our population-based, autonomous AI agent workspaces work, by running the loop yourself and proving every step with measurements.</p>
-    <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. The loop it runs is in the diagram. You hand in two things:</p>
+    <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. The loop it runs is in the diagram. You hand in one challenge, or two:</p>
     <div class="deliver">
       <a href="#challenge-1"><span class="idx">Challenge 1 · required</span><strong>One of our three workspaces</strong><span>Take at least one experiment through the whole loop, end to end, with empirical evidence for every step.</span></a>
       <a href="#challenge-2"><span class="idx">Challenge 2 · bonus</span><strong>A Redis-related project you choose</strong><span>Build a workspace for it and apply the same loop: a client, a benchmark tool, a library Redis uses. The sky is the limit.</span></a>
@@ -356,7 +358,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="band-head">
     <p class="idx">02</p>
     <h2 id="h-pick">Pick your workspace</h2>
-    <p>Challenge 1 runs in one of our three workspaces: hdr, ffc or t-digest. Pick one. Fork it on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate.</p>
+    <p>Challenge 1 runs in one of our three workspaces: hdr, ffc or t-digest. Pick one. Fork it on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate. On a fresh machine, install the tools in step 03 before you run it.</p>
     </div>
     <div class="band-body">
     <div class="pick" role="group" aria-label="Workspace">
@@ -511,6 +513,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <div><p class="idx">What counts as done</p><p>Every step below leaves <strong>empirical evidence</strong> in your repository: the exact command, its output, and the numbers. A claim without the run behind it does not count.</p></div>
       <div><p class="idx">What a good result is</p><p>A verdict you can defend: ACCEPT, REJECT or PARK. "No effect, and here is the measurement that shows it" is a full result. A speed-up inside your noise floor is not.</p></div>
     </div>
+    <p><strong>Your experiment id:</strong> pick a short name of your own for each experiment, such as <code>EXP-ANA-01</code>, that is not already in <code>experiments/</code>. Use it for the folder, the log entry and the label on the shared server.</p>
     <p>The loop and its accept rule are defined in <code>AGENTS.md</code> of the workspace ("The optimization loop"); <code>docs/PARTICIPANTS.md</code> has the commands; the <code>optimize</code> skill is the coordinator's procedure for one round. Do the six steps in order. The ticks are your own checklist, kept in this browser; we grade from what you hand in.</p>
     <ol class="todo">
       <li><label class="pennant"><input type="checkbox" id="flag-1"><span>1</span></label>
@@ -570,7 +573,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
 <span class="c"># a model to borrow from:</span>
 git clone --recurse-submodules https://github.com/redis-performance/hdr-agent-workspace.git</pre></div>
     <ul>
-      <li><strong>Steps 1 to 6 of challenge 1 apply as written,</strong> with two differences: in step 3 you compare against a baseline you collect yourself, and pushing to our shared top-down server is optional.</li>
+      <li><strong>Steps 1 to 6 of challenge 1 apply,</strong> with three differences. Step 1: there is no start command; your own build and gate commands take its place. Step 3: you compare against a baseline you collect yourself. Step 3 again: pushing to our profile server and our shared top-down server is optional.</li>
       <li><strong>Connecting your agent:</strong> use option B in step 04.</li>
       <li><strong>A pull request is optional.</strong> You may open a draft pull request against the project you worked on, or any Redis performance-related repository. It earns no extra points, and it is public under your GitHub name, so it is your call. Outside the <code>redis-performance</code> organisation, open one only for a result that is clear of your noise floor.</li>
     </ul>
@@ -621,7 +624,7 @@ git clone --recurse-submodules https://github.com/redis-performance/hdr-agent-wo
         <li>
           <p class="tag __TAGCLASS__">Part 3 of 3</p>
           <h3>Agent transcripts</h3>
-          <p>Your agent keeps a full log of every session on your machine. Read the logs first and remove any API key or password you pasted into a prompt. Then upload the sessions of this challenge, with the command or from this browser.</p>
+          <p>Your agent keeps a full log of every session on your machine. Read the logs first and remove any API key or password you pasted into a prompt. Then upload the sessions of this challenge, with the command or from this browser. Codex files its sessions by date, so its archive may hold sessions of the other challenge too; that is fine. One file can be up to 300 MB, and both challenges together up to 1 GB.</p>
           <div class="term"><header><span>challenge __N__: pack and upload, from inside your clone</span></header><pre><span class="c"># Claude Code: the sessions of this clone. Codex: all sessions (it files them by date, not by project).</span>
 <span class="c"># Drop the -C part of a tool you did not use.</span>
 tar czf transcripts-__N__.tgz \
@@ -649,7 +652,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     <div class="band-body">
     <div class="wrap"><table>
       <tr><th>Dimension</th><th>The question we ask</th></tr>
-      <tr><td>Workspace design</td><td>Is the harness representative, and can the agent game it?</td></tr>
+      <tr><td>Workspace design</td><td>Is the harness representative, and can the agent game it? In challenge 1: did you check that in our workspace, and say what you found? In challenge 2: did you build it that way?</td></tr>
       <tr><td>Methodology</td><td>Baseline, repeats, variance, noise floor.</td></tr>
       <tr><td>Profiling insight</td><td>Does the profile actually drive the hypothesis?</td></tr>
       <tr><td>Agent direction</td><td>How do you constrain and cross-check the agent?</td></tr>
