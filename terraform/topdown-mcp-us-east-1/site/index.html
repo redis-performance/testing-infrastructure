@@ -4,149 +4,213 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
+<style>body{margin:0}[hidden]{display:none!important}</style>
 <title>Conquer the Flag</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
-/* Layout: one reading column; a course of five flags down a mast line is the spine of the page. */
+/* Layout: a full-width hairline grid. A sticky index rail on the left; each section is a band split
+   into a narrow heading cell and a wide working cell. Monochrome, one accent, square corners. */
 :root {
-  --bg: #fcfcf8; --surface: #f3f5ea; --ink: #083d44; --muted: #4d6c70; --line: #dfe4d6;
-  --flag: #e2fb8f; --flag-ink: #083d44; --done: #083d44; --done-ink: #e2fb8f; --mark: #e2fb8f; --mark-ink: #083d44;
-  --code-bg: #083d44; --code-ink: #f3f6e4; --code-dim: #9dbdb9; --no: #b3261e;
+  --bg: #ffffff; --surface: #f6f6f5; --ink: #0d0d0d; --muted: #6a6a6a; --line: #dedede;
+  --mark: #2b44ff; --mark-ink: #ffffff; --done: #0d0d0d; --done-ink: #ffffff; --no: #c62a1b;
+  --code-bg: #0d0d0d; --code-ink: #f1f1f1; --code-dim: #8f8f8f; --code-line: #2a2a2a;
   --display: Inter, "Segoe UI", system-ui, sans-serif;
   --body: Inter, "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-  --bg: #0b3138; --surface: #10404a; --ink: #f1f5e9; --muted: #a9c0bd; --line: #1f555f;
-  --flag: #e2fb8f; --flag-ink: #083d44; --done: #f1f5e9; --done-ink: #083d44; --mark: #e2fb8f; --mark-ink: #083d44;
-  --code-bg: #061f24; --code-ink: #eef3e6; --code-dim: #8fb0ad; --no: #ff9c8c; color-scheme: dark } }
+  --bg: #0a0a0a; --surface: #131313; --ink: #f2f2f2; --muted: #8f8f8f; --line: #272727;
+  --mark: #7f90ff; --mark-ink: #0a0a0a; --done: #f2f2f2; --done-ink: #0a0a0a; --no: #ff7a6b;
+  --code-bg: #131313; --code-ink: #ededed; --code-dim: #7b7b7b; --code-line: #272727; color-scheme: dark } }
 :root[data-theme="dark"] {
-  --bg: #0b3138; --surface: #10404a; --ink: #f1f5e9; --muted: #a9c0bd; --line: #1f555f;
-  --flag: #e2fb8f; --flag-ink: #083d44; --done: #f1f5e9; --done-ink: #083d44; --mark: #e2fb8f; --mark-ink: #083d44;
-  --code-bg: #061f24; --code-ink: #eef3e6; --code-dim: #8fb0ad; --no: #ff9c8c; color-scheme: dark }
+  --bg: #0a0a0a; --surface: #131313; --ink: #f2f2f2; --muted: #8f8f8f; --line: #272727;
+  --mark: #7f90ff; --mark-ink: #0a0a0a; --done: #f2f2f2; --done-ink: #0a0a0a; --no: #ff7a6b;
+  --code-bg: #131313; --code-ink: #ededed; --code-dim: #7b7b7b; --code-line: #272727; color-scheme: dark }
 
-body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body);
-  padding-block: 2.5rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
-main { max-width: 46rem; margin: 0 auto; display: flex; flex-direction: column; gap: 2.75rem; }
-section { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.15; }
-h1 { font-size: clamp(2.3rem, 7vw, 3.6rem); font-weight: 500; letter-spacing: -0.035em; }
-h2 { font-size: 1.6rem; font-weight: 500; letter-spacing: -0.02em; }
-h3 { font-size: 1.05rem; font-weight: 600; }
+body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
+.shell { display: grid; grid-template-columns: 13rem minmax(0, 1fr); max-width: 110rem; margin: 0 auto; border-inline: 1px solid var(--line); }
+.rail { position: sticky; top: env(safe-area-inset-top, 0px); align-self: start; height: 100vh; box-sizing: border-box; border-right: 1px solid var(--line);
+  padding: 1.5rem 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.rail .brand { font: 600 0.95rem var(--body); letter-spacing: -0.01em; }
+.rail ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.rail a { display: flex; gap: 0.7rem; padding: 0.35rem 0; color: var(--muted); text-decoration: none; font-size: 0.86rem; }
+.rail a:hover { color: var(--ink); }
+.rail a span { font: 500 0.7rem/1.9 var(--mono); color: var(--muted); }
+.rail .foot { margin-top: auto; font: 500 0.68rem/1.6 var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+main { min-width: 0; }
+section { border-bottom: 1px solid var(--line); min-width: 0; }
+section:last-child { border-bottom: 0; }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.6rem, 6.2vw, 5.4rem); font-weight: 500; letter-spacing: -0.045em; line-height: 0.98; }
+h2 { font-size: clamp(1.5rem, 2.2vw, 2.1rem); font-weight: 500; letter-spacing: -0.03em; line-height: 1.1; }
+h3 { font-size: 0.98rem; font-weight: 600; letter-spacing: -0.005em; line-height: 1.3; }
 p, ul, ol { margin: 0; }
-ul { padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.4rem; }
-.eyebrow { font: 500 0.75rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--mark-ink); background: var(--mark); align-self: flex-start; padding: 0.4rem 0.6rem; border-radius: 4px; }
-.lede { font-size: 1.1rem; color: var(--muted); max-width: 38rem; }
-.muted { color: var(--muted); font-size: 0.93rem; }
-code { font: 0.88em var(--mono); background: color-mix(in srgb, var(--ink) 8%, transparent); padding: 0.1em 0.35em; border-radius: 4px; }
+ul { padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.35rem; }
 a { color: inherit; text-underline-offset: 3px; }
-:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+code { font: 0.86em var(--mono); background: var(--surface); border: 1px solid var(--line); padding: 0.05em 0.3em; }
+.muted { color: var(--muted); font-size: 0.9rem; }
+.eyebrow, .idx { font: 500 0.7rem/1 var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.lede { font-size: clamp(1.1rem, 1.5vw, 1.4rem); line-height: 1.4; letter-spacing: -0.01em; max-width: 34rem; }
+:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px; }
 
-.loop { margin: 0; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
-.loop-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0.5rem; }
-.loop svg { display: block; width: 100%; min-width: 40rem; height: auto; font-family: var(--body); }
-.loop figcaption { color: var(--muted); font-size: 0.93rem; }
+.hero { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); }
+.hero-text { padding: clamp(1.5rem, 4vw, 4rem); display: flex; flex-direction: column; gap: 1.4rem; border-right: 1px solid var(--line); min-width: 0; }
+.hero-text > p { max-width: 34rem; }
+.loop { margin: 0; padding: clamp(1rem, 2.5vw, 2.5rem); display: flex; flex-direction: column; justify-content: center; gap: 1rem; min-width: 0; background: var(--surface); }
+.loop-scroll { overflow-x: auto; }
+.loop svg { display: block; width: 100%; min-width: 38rem; height: auto; font-family: var(--body); }
+.loop figcaption { color: var(--muted); font-size: 0.88rem; max-width: 46rem; }
 .loop text { fill: var(--ink); font-size: 15px; text-anchor: middle; }
 .loop .d-small { font-size: 12.5px; fill: var(--muted); }
 .loop .d-strong { font-weight: 600; }
-.loop .d-box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; }
-.loop .d-group { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
-.loop .d-ask { fill: var(--mark); stroke: var(--mark-ink); stroke-width: 1.5; }
+.loop .d-box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.2; }
+.loop .d-group { fill: none; stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 4; }
+.loop .d-ask { fill: var(--mark); stroke: var(--mark); }
 .loop .d-on-ask { fill: var(--mark-ink); font-weight: 600; font-size: 14px; }
 .loop .d-accept { fill: var(--done); stroke: var(--done); }
 .loop .d-on-accept { fill: var(--done-ink); font-weight: 600; letter-spacing: 0.06em; }
-.loop .d-discard { fill: var(--bg); stroke: var(--no); stroke-width: 1.5; }
-.loop .d-line path { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.loop .d-discard { fill: var(--bg); stroke: var(--no); stroke-width: 1.2; }
+.loop .d-line path { fill: none; stroke: var(--ink); stroke-width: 1.3; }
 .loop .d-no path { stroke: var(--no); }
 .loop .d-head { fill: var(--ink); }
 .loop .d-head-no { fill: var(--no); }
 .loop .d-no-text { fill: var(--no); }
-.pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.pick button { font: 500 0.95rem var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--line);
-  padding: 0.55rem 0.9rem; border-radius: 999px; cursor: pointer; }
-.pick button[aria-pressed="true"] { background: var(--mark); color: var(--mark-ink); border-color: var(--mark); }
-.what { display: flex; flex-wrap: wrap; gap: 0.4rem 1.5rem; font-size: 0.93rem; color: var(--muted); }
-.what strong { color: var(--ink); font-weight: 600; }
 
-.term { background: var(--code-bg); color: var(--code-ink); border-radius: 10px; overflow: hidden; }
-.term header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.5rem 0.75rem 0.5rem 1rem;
-  font: 0.75rem var(--mono); color: var(--code-dim); border-bottom: 1px solid color-mix(in srgb, var(--code-ink) 14%, transparent); }
-.term pre { margin: 0; padding: 1rem; overflow-x: auto; font: 0.86rem/1.65 var(--mono); }
+.band { display: grid; grid-template-columns: minmax(15rem, 3fr) minmax(0, 9fr); }
+.band-head { padding: clamp(1.25rem, 2.5vw, 2.5rem); border-right: 1px solid var(--line); display: flex; flex-direction: column; gap: 0.9rem; align-self: stretch; min-width: 0; }
+.band-head > * { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 1.5rem); }
+.band-head h2 { top: calc(env(safe-area-inset-top, 0px) + 3rem); }
+.band-head p { top: auto; position: static; color: var(--muted); font-size: 0.92rem; }
+.band-body { padding: clamp(1.25rem, 2.5vw, 2.5rem); display: flex; flex-direction: column; gap: 1.1rem; min-width: 0; }
+.band-body > p, .band-body > ul { max-width: 62rem; }
+
+.pick { display: flex; flex-wrap: wrap; gap: 0; border: 1px solid var(--line); align-self: flex-start; }
+.pick button { font: 500 0.88rem var(--body); color: var(--muted); background: transparent; border: 0; border-right: 1px solid var(--line); padding: 0.6rem 1.1rem; cursor: pointer; }
+.pick button:last-child { border-right: 0; }
+.pick button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.what { display: flex; flex-wrap: wrap; gap: 0.4rem 2rem; font-size: 0.9rem; color: var(--muted); }
+.what strong { color: var(--ink); font-weight: 500; }
+
+.term { background: var(--code-bg); color: var(--code-ink); border: 1px solid var(--code-line); min-width: 0; }
+.term header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.45rem 0.6rem 0.45rem 0.9rem;
+  font: 0.72rem var(--mono); color: var(--code-dim); border-bottom: 1px solid var(--code-line); }
+.term header span { min-width: 0; overflow-wrap: anywhere; }
+.term pre { margin: 0; padding: 0.9rem; overflow-x: auto; font: 0.82rem/1.65 var(--mono); }
 .term .c { color: var(--code-dim); }
-.term button { font: 600 0.75rem var(--mono); color: var(--code-ink); background: transparent;
-  border: 1px solid color-mix(in srgb, var(--code-ink) 35%, transparent); border-radius: 6px; padding: 0.3rem 0.65rem; cursor: pointer; }
+.term .c.filled, .term span.filled { color: var(--code-ink); }
+.term button { font: 500 0.7rem var(--mono); color: var(--code-ink); background: transparent; border: 1px solid var(--code-line); padding: 0.25rem 0.6rem; cursor: pointer; flex: none; }
+.term button:hover { border-color: var(--code-dim); }
 
-.course { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0; border-left: 2px solid var(--ink); margin-left: 0.4rem; }
-.course li { display: grid; grid-template-columns: auto 1fr; gap: 0 1rem; padding: 0 0 1.6rem 0; align-items: start; }
-.course li:last-child { padding-bottom: 0.2rem; }
-.pennant { position: relative; margin-top: 0.15rem; cursor: pointer; display: block; }
+.course { list-style: none; padding: 0; margin: -1px 0 0 -1px; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+.course li { border: 1px solid var(--line); margin: 0 -1px -1px 0; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.pennant { position: relative; display: block; cursor: pointer; align-self: flex-start; }
 .pennant input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
-.pennant span { display: block; width: 4.4rem; height: 2.3rem; padding: 0.42rem 0 0 0.6rem; box-sizing: border-box;
-  font: 600 0.8rem/1.5 var(--mono); color: var(--flag-ink); background: var(--flag);
-  clip-path: polygon(0 0, 100% 0, 78% 50%, 100% 100%, 0 100%); transition: background 0.15s; }
-.pennant input:checked + span { background: var(--done); color: var(--done-ink); }
-.pennant input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
-.course div { display: flex; flex-direction: column; gap: 0.3rem; min-width: 0; }
-.course .proof { font-size: 0.9rem; color: var(--muted); }
-.tally { font: 600 0.85rem var(--mono); color: var(--muted); }
+.pennant span { display: block; font: 500 2.4rem/1 var(--display); letter-spacing: -0.05em; color: var(--muted); padding: 0.1rem 0.5rem 0.2rem 0; border-bottom: 2px solid var(--line); }
+.pennant input:checked + span { color: var(--mark); border-bottom-color: var(--mark); }
+.pennant input:focus-visible + span { outline: 2px solid var(--mark); outline-offset: 2px; }
+.course div { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; font-size: 0.9rem; }
+.course .proof { font-size: 0.84rem; color: var(--muted); }
+.tally { font: 500 0.75rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
-.signin { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
-.signin label { display: flex; flex-direction: column; gap: 0.3rem; font: 500 0.75rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); flex: 1 1 11rem; min-width: 0; }
-.signin input { font: 0.95rem var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.55rem 0.65rem; min-width: 0; width: 100%; box-sizing: border-box; }
-.signin button { font: 600 0.95rem var(--body); color: var(--mark-ink); background: var(--mark); border: 0; border-radius: 999px; padding: 0.7rem 1.2rem; cursor: pointer; }
+.signin { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; border: 1px solid var(--line); padding: 1rem; background: var(--surface); }
+.signin label { display: flex; flex-direction: column; gap: 0.3rem; font: 500 0.68rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); flex: 1 1 12rem; min-width: 0; }
+.signin input { font: 0.92rem var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 0.55rem 0.65rem; min-width: 0; width: 100%; box-sizing: border-box; }
+.signin button, .act { font: 500 0.88rem var(--body); color: var(--bg); background: var(--ink); border: 1px solid var(--ink); padding: 0.6rem 1.2rem; cursor: pointer; }
 .signin p { flex: 1 1 100%; min-width: 0; }
-.term .c.filled { color: var(--code-ink); }
-.agent { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
-.editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1rem; }
-.editor textarea, .preview { min-height: 18rem; min-width: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: 10px; padding: 0.9rem 1rem; }
-.editor textarea { font: 0.88rem/1.6 var(--mono); color: var(--ink); background: var(--surface); resize: vertical; width: 100%; }
-.preview { background: var(--bg); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.6rem; }
-.preview h2, .preview h3, .preview h4, .preview h5 { font-size: 1.05rem; font-weight: 600; letter-spacing: 0; }
-.preview h2 { font-size: 1.3rem; }
-.preview pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 0.75rem; border-radius: 8px; overflow-x: auto; font: 0.82rem/1.5 var(--mono); }
-.preview blockquote { margin: 0; padding-left: 0.9rem; border-left: 3px solid var(--line); color: var(--muted); }
-.preview hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
-.act { font: 600 0.9rem var(--body); color: var(--mark-ink); background: var(--mark); border: 0; border-radius: 999px; padding: 0.6rem 1.1rem; cursor: pointer; }
-.act:disabled, .signin button:disabled { opacity: 0.45; cursor: not-allowed; }
-.actions input[type="file"] { font: 0.85rem var(--body); color: var(--ink); max-width: 100%; }
-.live { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; border-left: 3px solid var(--mark); padding-left: 1rem; }
-.checks { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
-.checks li { display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.7rem; align-items: baseline; font-size: 0.93rem; }
-.checks .state { font: 600 0.7rem var(--mono); letter-spacing: 0.06em; text-align: center; padding: 0.15rem 0; border-radius: 4px; background: var(--mark); color: var(--mark-ink); }
+.act:disabled, .signin button:disabled { opacity: 0.4; cursor: not-allowed; }
+button.quiet { font: 500 0.78rem var(--body); color: var(--ink); background: transparent; border: 1px solid var(--line); padding: 0.2rem 0.7rem; cursor: pointer; }
+
+.live { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 1rem; min-width: 0; border: 1px solid var(--mark); padding: 1rem; }
+.live > h3, .live > p, .live > ul, .live > .flame { grid-column: 1 / -1; }
+.checks { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 0.4rem 2rem; }
+.checks li { display: grid; grid-template-columns: 4.2rem 1fr; gap: 0.7rem; align-items: baseline; font-size: 0.9rem; }
+.checks .state { font: 600 0.66rem var(--mono); letter-spacing: 0.08em; text-align: center; padding: 0.15rem 0; background: var(--mark); color: var(--mark-ink); }
 .checks .state.bad { background: transparent; color: var(--no); border: 1px solid var(--no); }
-.checks .what { min-width: 0; }
+.checks .what { min-width: 0; display: block; color: var(--ink); font-size: inherit; }
 .checks .what span { color: var(--muted); }
-button.quiet { font: 500 0.8rem var(--body); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.7rem; cursor: pointer; }
 .flame { margin: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
-.flame figcaption { color: var(--muted); font-size: 0.9rem; }
-.flame-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0.5rem; }
+.flame figcaption { color: var(--muted); font-size: 0.86rem; }
+.flame-scroll { overflow-x: auto; border: 1px solid var(--line); background: var(--surface); padding: 0.5rem; }
 .flame svg { display: block; width: 100%; min-width: 36rem; height: auto; font-family: var(--mono); }
 .flame rect { stroke: var(--surface); stroke-width: 1; }
-.flame .f0 { fill: var(--mark); }
-.flame .f1 { fill: color-mix(in srgb, var(--mark) 62%, var(--surface)); }
-.flame .f2 { fill: color-mix(in srgb, var(--mark) 36%, var(--surface)); }
+.flame .f0 rect { fill: var(--mark); }
+.flame .f1 rect { fill: color-mix(in srgb, var(--mark) 68%, var(--surface)); }
+.flame .f2 rect { fill: color-mix(in srgb, var(--mark) 42%, var(--surface)); }
 .flame text { fill: var(--mark-ink); font-size: 10px; pointer-events: none; }
-@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .flame .f1 text, :root:not([data-theme="light"]) .flame .f2 text { fill: var(--ink); } }
-.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2.5rem; }
-.cols > div { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.flame .f2 text { fill: var(--ink); }
+
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0; margin: 0 0 0 -1px; border: 1px solid var(--line); }
+.cols > div { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; padding: 1.1rem; border-left: 1px solid var(--line); }
+.steps { list-style: none; counter-reset: step; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(26rem, 1fr)); gap: 1.5rem 2rem; }
+.steps li { counter-increment: step; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.steps li::before { content: "Step " counter(step); font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.agent { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.agent > p { max-width: 62rem; }
+.live > .term:not([id]) pre { white-space: pre-wrap; }
+.editor { display: grid; grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr)); gap: 0; border: 1px solid var(--line); }
+.editor textarea, .preview { min-height: 22rem; min-width: 0; box-sizing: border-box; border: 0; padding: 1rem; }
+.editor textarea { font: 0.86rem/1.6 var(--mono); color: var(--ink); background: var(--surface); resize: vertical; width: 100%; border-right: 1px solid var(--line); }
+.preview { background: var(--bg); overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 0.6rem; }
+.preview h2, .preview h3, .preview h4, .preview h5 { font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+.preview h2 { font-size: 1.3rem; font-weight: 500; letter-spacing: -0.02em; }
+.preview pre { margin: 0; background: var(--code-bg); color: var(--code-ink); padding: 0.75rem; overflow-x: auto; font: 0.8rem/1.5 var(--mono); }
+.preview blockquote { margin: 0; padding-left: 0.9rem; border-left: 2px solid var(--line); color: var(--muted); }
+.preview hr { border: 0; border-top: 1px solid var(--line); width: 100%; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; }
+.actions input[type="file"] { font: 0.85rem var(--body); color: var(--ink); max-width: 100%; }
 .wrap { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: 0.93rem; }
-th, td { text-align: left; padding: 0.5rem 0.75rem 0.5rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
-.steps { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.9rem; }
-.steps li > * + * { margin-top: 0.5rem; }
-th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); }
-@media (prefers-reduced-motion: reduce) { .pennant span { transition: none; } }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.6rem 1rem 0.6rem 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+
+@media (min-width: 68.01rem) {
+  .course { grid-template-columns: repeat(6, 1fr); }
+  .course li { grid-column: span 2; }
+  .course li:nth-child(n+4) { grid-column: span 3; }
+}
+@media (max-width: 68rem) {
+  .shell { grid-template-columns: minmax(0, 1fr); border-inline: 0; }
+  .rail { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; border-right: 0; border-bottom: 1px solid var(--line);
+    padding-block: 0.9rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .rail ol { flex-direction: row; flex-wrap: wrap; gap: 0.2rem 1rem; }
+  .rail a span, .rail .foot { display: none; }
+  .hero, .band { grid-template-columns: minmax(0, 1fr); }
+  .hero-text, .band-head { border-right: 0; }
+  .band-head { padding-bottom: 0; }
+  .band-head > *, .band-head h2 { position: static; }
+  .hero-text, .loop, .band-head, .band-body { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  .steps, .live, .checks { grid-template-columns: minmax(0, 1fr); }
+  .editor textarea { border-right: 0; border-bottom: 1px solid var(--line); }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
 </head>
 <body>
+<div class="shell">
+<nav class="rail" aria-label="Sections">
+  <p class="brand">Conquer the Flag</p>
+  <ol>
+    <li><a href="#goal"><span>00</span>The goal</a></li>
+    <li><a href="#ground"><span>01</span>Pick your ground</a></li>
+    <li><a href="#course"><span>02</span>The course</a></li>
+    <li><a href="#kit"><span>03</span>Your kit</a></li>
+    <li><a href="#setup"><span>04</span>Set up</a></li>
+    <li><a href="#connect"><span>05</span>Connect your agent</a></li>
+    <li><a href="#handin"><span>06</span>Hand in</a></li>
+    <li><a href="#scoring"><span>07</span>Scoring</a></li>
+  </ol>
+  <p class="foot">Redis performance<br>agent workspace exercise</p>
+</nav>
 <main>
-  <section>
+  <section class="hero" id="goal">
+    <div class="hero-text">
     <p class="eyebrow">Redis performance · agent workspace exercise</p>
     <h1>Conquer the Flag</h1>
     <p class="lede"><strong>The goal:</strong> understand how our population-based, autonomous AI agent workspaces work, and prove it.</p>
     <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. This is the loop it runs:</p>
+    <p><strong>Prove you understand all of it</strong> by adding experiments to one of our workspaces, or by building one from scratch for a Redis-related project. Five flags mark the way. We grade the method and your judgment, not the size of the speed-up: a sound "no effect, here is why" takes every flag.</p>
+    </div>
     <figure class="loop">
       <div class="loop-scroll"><svg viewBox="0 0 1010 590" role="img" aria-labelledby="loop-title loop-desc">
         <title id="loop-title">The agent-driven optimization loop</title>
@@ -191,11 +255,14 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
       </svg></div>
       <figcaption>A coordinator hands an idea to a population of agents. They propose and vote. An agreed change is benchmarked, and a gain must be confirmed a second time, with a profile or top-down analysis, before it is accepted. Everything else is revised or discarded, and the next round starts.</figcaption>
     </figure>
-    <p><strong>Prove you understand all of it</strong> by adding experiments to one of our workspaces, or by building one from scratch for a Redis-related project. Five flags mark the way. We grade the method and your judgment, not the size of the speed-up: a sound "no effect, here is why" takes every flag.</p>
   </section>
 
-  <section aria-labelledby="h-pick">
+  <section class="band" id="ground" aria-labelledby="h-pick">
+    <div class="band-head">
+    <p class="idx">01</p>
     <h2 id="h-pick">Pick your ground</h2>
+    </div>
+    <div class="band-body">
     <div class="pick" role="group" aria-label="Workspace">
       <button type="button" id="pick-hdr" data-ws="hdr">hdr</button>
       <button type="button" id="pick-ffc" data-ws="ffc">ffc</button>
@@ -208,11 +275,16 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
       <pre id="cmd"></pre>
     </div>
     <p class="muted" id="ws-next"></p>
+    </div>
   </section>
 
-  <section aria-labelledby="h-flags">
+  <section class="band" id="course" aria-labelledby="h-flags">
+    <div class="band-head">
+    <p class="idx">02</p>
     <h2 id="h-flags">The course</h2>
     <p class="muted">Tick a flag when you hold the proof. The ticks stay in this browser only; we grade from what you hand in.</p>
+    </div>
+    <div class="band-body">
     <ol class="course">
       <li><label class="pennant"><input type="checkbox" id="flag-1"><span>F1</span></label>
         <div><h3>The gate holds</h3><p>Clone, build, and pass the correctness gate on unchanged code, before any timing. The agent cannot edit the benchmark or the gate.</p><p class="proof">Proof: the gate command and its output, in your experiment folder.</p></div></li>
@@ -226,11 +298,16 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
         <div><h3>One experiment, one verdict</h3><p>Profile, hypothesis, change, gate, measure, decide. Baseline and candidate interleaved, judged against your noise floor. The hypothesis must not already be in the workspace's experiment log.</p><p class="proof">Proof: one experiment entry with exact commands, run count, variance, result, verdict, and the paths you rejected.</p></div></li>
     </ol>
     <p class="tally" id="tally" aria-live="polite"></p>
+    </div>
   </section>
 
-  <section aria-labelledby="h-kit">
+  <section class="band" id="kit" aria-labelledby="h-kit">
+    <div class="band-head">
+    <p class="idx">03</p>
     <h2 id="h-kit">Your kit</h2>
     <p>You were sent one user name and one password. They are your login here, on the shared top-down server, where your runs are filed under your name, and on the profile server, where your profiles are private to you. Sign in first: the commands further down are then complete.</p>
+    </div>
+    <div class="band-body">
     <form class="signin" id="signin-form" autocomplete="off">
       <label>User <input type="text" id="signin-user" name="user" placeholder="c-yourname" autocapitalize="none" spellcheck="false" required></label>
       <label>Password <input type="password" id="signin-password" name="password" required></label>
@@ -271,11 +348,16 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
         </ul>
       </div>
     </div>
+    </div>
   </section>
 
-  <section aria-labelledby="h-setup">
+  <section class="band" id="setup" aria-labelledby="h-setup">
+    <div class="band-head">
+    <p class="idx">04</p>
     <h2 id="h-setup">Set up, step by step</h2>
     <p class="muted">Checked on a clean Ubuntu 24.04 machine for all three workspaces: these packages, then the start command above, build and pass the gate. Do the steps in order, inside the clone from step 2 on.</p>
+    </div>
+    <div class="band-body">
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
         <div class="term"><header><span>Ubuntu or Debian</span></header><pre>sudo apt-get update
@@ -287,11 +369,16 @@ curl -LsSf https://astral.sh/uv/install.sh | sh   <span class="c"># then open a 
 cat /proc/sys/kernel/perf_event_paranoid          <span class="c"># 3 or 4 refuses perf</span>
 sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
     </ol>
+    </div>
   </section>
 
-  <section aria-labelledby="h-connect">
+  <section class="band" id="connect" aria-labelledby="h-connect">
+    <div class="band-head">
+    <p class="idx">05</p>
     <h2 id="h-connect">Connect your agent</h2>
     <p>Four MCP servers do the work. <code>cpu-perf</code> is a performance-engineering reference library. <code>topdown</code> collects top-down breakdowns on your machine. <code>topdown-shared</code> is our server for those breakdowns, where the baseline runs are and where you push yours. <code>pyroscope</code> is our server for sampling profiles: push yours, then query and diff them.</p>
+    </div>
+    <div class="band-body">
     <p class="muted"><strong>Your profiles are private.</strong> On the profile server you have a space of your own, named after your user. Only you and the hiring team can read it. The same login can read, but not change, our reference profiles for your workspace.</p>
     <div class="pick" role="group" aria-label="Agent">
       <button type="button" id="agent-codex" data-agent="codex" aria-pressed="true">Codex</button>
@@ -360,10 +447,15 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <li><strong>If a server is missing:</strong> a server of your own with the same name hides the project's. Remove or rename yours for the exercise.</li>
       <li><strong>The password in these commands</strong> lands in your shell history and your agent's settings file. Keep both off anything you hand in.</li>
     </ul>
+    </div>
   </section>
 
-  <section aria-labelledby="h-hand">
+  <section class="band" id="handin" aria-labelledby="h-hand">
+    <div class="band-head">
+    <p class="idx">06</p>
     <h2 id="h-hand">What you hand in</h2>
+    </div>
+    <div class="band-body">
     <ul>
       <li>A repository or a private fork with your work, including one experiment entry (flag 5).</li>
       <li>A one-page summary an executive could act on. Write it below.</li>
@@ -398,11 +490,16 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       <span class="muted" id="upload-msg" aria-live="polite"></span>
     </div>
     <ul id="upload-list" class="muted"></ul>
+    </div>
   </section>
 
-  <section aria-labelledby="h-score">
+  <section class="band" id="scoring" aria-labelledby="h-score">
+    <div class="band-head">
+    <p class="idx">07</p>
     <h2 id="h-score">How it is scored</h2>
     <p>Seven dimensions, each 1 to 4. To pass: an average of 3 or more, and nothing below 2. You have one week; the time cap is working time, on your honour. Extra hours and extra experiments earn nothing.</p>
+    </div>
+    <div class="band-body">
     <div class="wrap"><table>
       <tr><th>Dimension</th><th>The question we ask</th></tr>
       <tr><td>Workspace design</td><td>Is the harness representative, and can the agent game it?</td></tr>
@@ -430,8 +527,11 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
         <p>You walk us through the work. Expect "why do you believe this number?", "what would make it wrong?" and "what did the log tell you not to try?".</p>
       </div>
     </div>
+    </div>
   </section>
 </main>
+</div>
+
 
 <script>
 (function () {
