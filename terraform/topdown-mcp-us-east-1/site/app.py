@@ -9,8 +9,8 @@ and have page events recorded. A manager (user admin-1 or admin-2) can list, add
 candidates and read what they did. State lives in the site bucket:
 
     state/<user>.json     first and last sign-in, events
-    summary/<user>.md     the executive summary
-    uploads/<user>/...    uploaded transcripts
+    summary/<user>.md     the executive summary of challenge 1 (summary/<user>.2.md: challenge 2, the bonus)
+    uploads/<user>/...    uploaded transcripts of challenge 1 (uploads/<user>.2/...: challenge 2)
 
 Candidates themselves are SSM SecureString parameters (see the module README); after a change this
 service touches a file that makes systemd reload the credentials.
@@ -105,16 +105,27 @@ def load_state(user):
     state.setdefault('logins', 0)
     state.setdefault('events', [])
     state.setdefault('repo', '')
+    state.setdefault('repo2', '')
     return state
 
 
-def record(user, kind, detail='', repo=None):
+# Two submissions per candidate: challenge 1 (required) and challenge 2 (the bonus). Challenge 1 keeps the
+# names it always had; challenge 2 has the suffix '2' in routes and state, and '.2' in object keys.
+def summary_key(user, slot=''):
+    return 'summary/%s%s.md' % (user, '.2' if slot else '')
+
+
+def uploads_prefix(user, slot=''):
+    return 'uploads/%s%s/' % (user, '.2' if slot else '')
+
+
+def record(user, kind, detail='', repo=None, slot=''):
     """Append one event to the user's state. Serialised: the state is read, changed and written whole."""
     with lock:
         state = load_state(user)
         t = now()
         if repo is not None:
-            state['repo'] = repo
+            state['repo' + slot] = repo
         if kind == 'login':
             state['first_login'] = state['first_login'] or t
             state['last_login'] = t
@@ -124,10 +135,10 @@ def record(user, kind, detail='', repo=None):
                       ContentType='application/json')
 
 
-def uploads_of(user):
+def uploads_of(user, slot=''):
     out, token = [], None
     while True:
-        kw = {'Bucket': BUCKET, 'Prefix': 'uploads/%s/' % user}
+        kw = {'Bucket': BUCKET, 'Prefix': uploads_prefix(user, slot)}
         if token:
             kw['ContinuationToken'] = token
         page = s3.list_objects_v2(**kw)
@@ -280,7 +291,8 @@ def list_candidates():
         user = 'c-' + cid
         state = load_state(user)
         copies = [e for e in state['events'] if e['type'] == 'copy']
-        summary = get_object('summary/%s.md' % user)
+        summary = get_object(summary_key(user))
+        summary2 = get_object(summary_key(user, '2'))
         rows.append({
             'id': cid, 'user': user, 'email': value.get('email', ''), 'workspace': value.get('workspace', ''),
             'expires': value.get('expires', ''),
@@ -294,6 +306,9 @@ def list_candidates():
             'events': state['events'][-100:],
             'summary_bytes': len(summary) if summary else 0,
             'uploads': uploads_of(user),
+            'repo2': state['repo2'],
+            'summary2_bytes': len(summary2) if summary2 else 0,
+            'uploads2': uploads_of(user, '2'),
         })
     return rows
 
@@ -539,10 +554,12 @@ class Handler(BaseHTTPRequestHandler):
             except OSError:
                 raise Refuse(404, 'this login has no candidate page yet; a new one takes up to 5 minutes')
             record(user, 'login')
-            summary = get_object('summary/%s.md' % user)
-            me['summary'] = summary.decode() if summary else ''
-            me['uploads'] = uploads_of(user)
-            me['repo'] = load_state(user)['repo']
+            state = load_state(user)
+            for slot in ('', '2'):
+                summary = get_object(summary_key(user, slot))
+                me['summary' + slot] = summary.decode() if summary else ''
+                me['uploads' + slot] = uploads_of(user, slot)
+                me['repo' + slot] = state['repo' + slot]
             return self.send(200, me)
         if method == 'POST' and route == 'live':
             # The candidate's own password, sent again in the body: this service never sees the one nginx
@@ -566,23 +583,25 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refuse(400, 'unknown event')
             record(user, kind, detail)
             return self.send(200, {'ok': True})
-        if method == 'PUT' and route == 'repo':
+        m = re.fullmatch(r'(repo|summary)(2?)', route) or re.fullmatch(r'(upload)(2?)/(.*)', route)
+        slot = m.group(2) if m else ''
+        if method == 'PUT' and m and m.group(1) == 'repo':
             url = self.json_body().get('url')
             if not isinstance(url, str) or not (url == '' or REPO.fullmatch(url)):
                 raise Refuse(400, 'the link must start with https:// and have no spaces')
-            record(user, 'repo', 'saved' if url else 'cleared', repo=url)
+            record(user, 'repo' + slot, 'saved' if url else 'cleared', repo=url, slot=slot)
             return self.send(200, {'ok': True})
-        if method == 'PUT' and route == 'summary':
+        if method == 'PUT' and m and m.group(1) == 'summary':
             data = self.body(MAX_SUMMARY)
             try:
                 data.decode('utf-8')
             except UnicodeDecodeError:
                 raise Refuse(400, 'the summary must be UTF-8 text')
-            s3.put_object(Bucket=BUCKET, Key='summary/%s.md' % user, Body=data, ContentType='text/markdown; charset=utf-8')
-            record(user, 'summary', '%d bytes' % len(data))
+            s3.put_object(Bucket=BUCKET, Key=summary_key(user, slot), Body=data, ContentType='text/markdown; charset=utf-8')
+            record(user, 'summary' + slot, '%d bytes' % len(data))
             return self.send(200, {'ok': True, 'bytes': len(data), 'saved': now()})
-        if method == 'PUT' and route.startswith('upload/'):
-            name = route[len('upload/'):]
+        if method == 'PUT' and m and m.group(1) == 'upload':
+            name = m.group(3)
             if not FILENAME.fullmatch(name):
                 raise Refuse(400, 'file name: letters, digits, dot, dash and underscore, up to 100 characters')
             try:
@@ -592,7 +611,7 @@ class Handler(BaseHTTPRequestHandler):
             if length <= 0 or length > MAX_UPLOAD:
                 self.close_connection = True
                 raise Refuse(413, 'one file can be up to %d MB' % (MAX_UPLOAD // 2**20))
-            if sum(u['size'] for u in uploads_of(user)) + length > MAX_UPLOAD_TOTAL:
+            if sum(u['size'] for u in uploads_of(user) + uploads_of(user, '2')) + length > MAX_UPLOAD_TOTAL:
                 self.close_connection = True
                 raise Refuse(413, 'your uploads would exceed %d MB in total' % (MAX_UPLOAD_TOTAL // 2**20))
             stored = '%s-%s' % (datetime.datetime.now(datetime.timezone.utc).strftime('%Y%m%dT%H%M%SZ'), name)
@@ -606,14 +625,14 @@ class Handler(BaseHTTPRequestHandler):
                             raise Refuse(400, 'the upload ended early')
                         f.write(chunk)
                         left -= len(chunk)
-                s3.upload_file(spool, BUCKET, 'uploads/%s/%s' % (user, stored))
+                s3.upload_file(spool, BUCKET, uploads_prefix(user, slot) + stored)
             finally:
                 try:
                     os.unlink(spool)
                 except OSError:
                     pass
-            record(user, 'upload', '%s (%d bytes)' % (name[:50], length))
-            return self.send(200, {'ok': True, 'name': stored, 'size': length, 'uploads': uploads_of(user)})
+            record(user, 'upload' + slot, '%s (%d bytes)' % (name[:50], length))
+            return self.send(200, {'ok': True, 'name': stored, 'size': length, 'uploads': uploads_of(user, slot)})
         raise Refuse(404, 'not found')
 
     # ------------------------------------------------------------ a manager
@@ -637,14 +656,14 @@ class Handler(BaseHTTPRequestHandler):
             publish_users()
             reload_credentials()
             return self.send(200, {'ok': True})
-        m = re.fullmatch(r'admin/summary/([a-z][a-z0-9]{2,15})', route)
+        m = re.fullmatch(r'admin/summary(2?)/([a-z][a-z0-9]{2,15})', route)
         if method == 'GET' and m:
-            return self.send(200, get_object('summary/c-%s.md' % m.group(1)) or b'', 'text/plain; charset=utf-8')
-        m = re.fullmatch(r'admin/upload/([a-z][a-z0-9]{2,15})/([A-Za-z0-9][A-Za-z0-9._-]{0,120})', route)
+            return self.send(200, get_object(summary_key('c-' + m.group(2), m.group(1))) or b'', 'text/plain; charset=utf-8')
+        m = re.fullmatch(r'admin/upload(2?)/([a-z][a-z0-9]{2,15})/([A-Za-z0-9][A-Za-z0-9._-]{0,120})', route)
         if method == 'GET' and m:
-            key = 'uploads/c-%s/%s' % (m.group(1), m.group(2))
+            key = uploads_prefix('c-' + m.group(2), m.group(1)) + m.group(3)
             url = s3.generate_presigned_url('get_object', Params={
-                'Bucket': BUCKET, 'Key': key, 'ResponseContentDisposition': 'attachment; filename="%s"' % m.group(2)},
+                'Bucket': BUCKET, 'Key': key, 'ResponseContentDisposition': 'attachment; filename="%s"' % m.group(3)},
                 ExpiresIn=300)
             return self.send(200, {'url': url})
         raise Refuse(404, 'not found')

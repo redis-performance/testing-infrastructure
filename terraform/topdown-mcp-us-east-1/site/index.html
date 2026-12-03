@@ -127,15 +127,32 @@ code { font: 0.86em var(--mono); background: var(--surface); border: 1px solid v
 .term button { font: 500 0.7rem var(--mono); color: var(--code-ink); background: transparent; border: 1px solid var(--code-line); padding: 0.25rem 0.6rem; cursor: pointer; flex: none; }
 .term button:hover { border-color: var(--code-dim); }
 
-.course { list-style: none; padding: 0; margin: -1px 0 0 -1px; display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
-.course li { border: 1px solid var(--line); margin: 0 -1px -1px 0; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; }
+.goal { border-left: 4px solid var(--mark); padding: 0.2rem 0 0.2rem 1.2rem; max-width: 62rem; display: flex; flex-direction: column; gap: 0.5rem; }
+.goal .idx { margin: 0; color: var(--mark); }
+.goal p:not(.idx) { font: 500 1.35rem/1.35 var(--display); letter-spacing: -0.01em; margin: 0; }
+.deliver { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); margin: 0 0 0 -1px; }
+.deliver > a { border: 1px solid var(--ink); margin: -1px -1px 0 0; padding: 1rem; display: flex; flex-direction: column; gap: 0.4rem; color: inherit; text-decoration: none; font-size: 0.92rem; min-width: 0; }
+.deliver > a:hover { background: var(--surface); }
+.deliver strong { font-size: 1.05rem; }
+.term pre.wrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.todo { list-style: none; padding: 0; display: flex; flex-direction: column; max-width: 68rem; border-bottom: 1px solid var(--line); }
+.todo > li { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr); gap: 0 1.25rem; padding: 1.6rem 0; border-top: 1px solid var(--line); }
+.todo > li > div { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.todo h3 { margin: 0; }
+.todo .proof { font-size: 0.88rem; border-left: 3px solid var(--line); padding-left: 0.8rem; color: var(--muted); }
+.todo .proof strong { color: var(--ink); }
+.brief { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0; margin: 0 0 0 -1px; max-width: 68rem; }
+.brief > div { border: 1px solid var(--line); margin: -1px -1px 0 0; padding: 1.1rem; display: flex; flex-direction: column; gap: 0.45rem; font-size: 0.92rem; min-width: 0; }
+.brief .idx { margin: 0; }
+.submit { border: 2px solid var(--ink); padding: 0 1.4rem; max-width: 68rem; box-sizing: border-box; min-width: 0; }
+.submit > header { padding: 1.4rem 0; display: flex; flex-direction: column; gap: 0.8rem; }
+.submit > header h3 { margin: 0; font-size: 1.25rem; }
+.submit .status { border: 0; padding: 0; background: none; }
 .pennant { position: relative; display: block; cursor: pointer; align-self: flex-start; }
 .pennant input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
 .pennant span { display: block; font: 500 2.4rem/1 var(--display); letter-spacing: -0.05em; color: var(--muted); padding: 0.1rem 0.5rem 0.2rem 0; border-bottom: 2px solid var(--line); }
 .pennant input:checked + span { color: var(--mark); border-bottom-color: var(--mark); }
 .pennant input:focus-visible + span { outline: 2px solid var(--mark); outline-offset: 2px; }
-.course div { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; font-size: 0.9rem; }
-.course .proof { font-size: 0.84rem; color: var(--muted); }
 .tally { font: 500 0.75rem var(--mono); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
 
 .signin { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem 1rem; border: 1px solid var(--line); padding: 1rem; background: var(--surface); }
@@ -190,9 +207,6 @@ th, td { text-align: left; padding: 0.6rem 1rem 0.6rem 0; border-bottom: 1px sol
 th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 
 @media (min-width: 68.01rem) {
-  .course { grid-template-columns: repeat(6, 1fr); }
-  .course li { grid-column: span 2; }
-  .course li:nth-child(n+4) { grid-column: span 3; }
 }
 @media (max-width: 68rem) {
   .shell { grid-template-columns: minmax(0, 1fr); border-inline: 0; }
@@ -211,8 +225,6 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
-</head>
-<body>
 <div class="shell" id="shell">
 <nav class="rail" aria-label="Sections">
   <p class="brand">Conquer the Flag</p>
@@ -220,11 +232,11 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
   <ol>
     <li><a href="#goal"><span>00</span>The goal</a></li>
     <li><a href="#signin"><span>01</span>Sign in</a></li>
-    <li><a href="#ground"><span>02</span>Pick your ground</a></li>
+    <li><a href="#ground"><span>02</span>Pick your workspace</a></li>
     <li><a href="#setup"><span>03</span>Set up your machine</a></li>
     <li><a href="#connect"><span>04</span>Connect your agent</a></li>
-    <li><a href="#course"><span>05</span>The course</a></li>
-    <li><a href="#handin"><span>06</span>Hand in</a></li>
+    <li><a href="#challenge-1"><span>05</span>Challenge 1 · required</a></li>
+    <li><a href="#challenge-2"><span>06</span>Challenge 2 · bonus</a></li>
     <li><a href="#scoring"><span>07</span>Scoring</a></li>
   </ol>
   <p class="foot">Questions, any time:<br>reply to the email that brought you here</p>
@@ -234,9 +246,13 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="hero-text">
     <p class="eyebrow">Redis performance · agent workspace exercise</p>
     <h1>Conquer the Flag</h1>
-    <p class="lede"><strong>The goal:</strong> understand how our population-based, autonomous AI agent workspaces work, and prove it.</p>
-    <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. This is the loop it runs:</p>
-    <p><strong>Prove you understand all of it.</strong> The minimum: take one of our three workspaces and add experiments to it. The bonus: also build a workspace from scratch for a Redis-related project. Five flags mark the way. We grade the method and your judgment, not the size of the speed-up: a sound "no effect, here is why" takes every flag.</p>
+    <p class="lede"><strong>The goal:</strong> show that you understand how our population-based, autonomous AI agent workspaces work, by running the loop yourself and proving every step with measurements.</p>
+    <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. The loop it runs is in the diagram. You hand in two things:</p>
+    <div class="deliver">
+      <a href="#challenge-1"><span class="idx">Challenge 1 · required</span><strong>One of our three workspaces</strong><span>Take at least one experiment through the whole loop, end to end, with empirical evidence for every step.</span></a>
+      <a href="#challenge-2"><span class="idx">Challenge 2 · bonus</span><strong>A Redis-related project you choose</strong><span>Build a workspace for it and apply the same loop: a client, a benchmark tool, a library Redis uses. The sky is the limit.</span></a>
+    </div>
+    <p>Each challenge has its own place to hand in: a repository link, an executive summary and your agent transcripts. We grade the method and your judgment, not the size of the speed-up: a sound "no effect, here is why" is a full result.</p>
     <p class="cta-row"><a class="cta" href="#signin" id="hero-cta">Sign in to start</a><span class="muted" id="hero-auth">You need the user name and password we sent you.</span></p>
     <p class="muted">Questions at any time: reply to the email that brought you here.</p>
     </div>
@@ -339,15 +355,14 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
   <section class="band" id="ground" aria-labelledby="h-pick">
     <div class="band-head">
     <p class="idx">02</p>
-    <h2 id="h-pick">Pick your ground</h2>
-    <p><strong>Required:</strong> one of our three workspaces, hdr, ffc or t-digest (4 hours). <strong>Bonus:</strong> once that is done, also build a workspace from scratch for a Redis-related project (6 more hours). The command clones the workspace, builds it and runs the correctness gate.</p>
+    <h2 id="h-pick">Pick your workspace</h2>
+    <p>Challenge 1 runs in one of our three workspaces: hdr, ffc or t-digest. Pick one. Fork it on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate.</p>
     </div>
     <div class="band-body">
     <div class="pick" role="group" aria-label="Workspace">
       <button type="button" id="pick-hdr" data-ws="hdr">hdr</button>
       <button type="button" id="pick-ffc" data-ws="ffc">ffc</button>
       <button type="button" id="pick-tdigest" data-ws="tdigest">t-digest</button>
-      <button type="button" id="pick-own" data-ws="own">Bonus: build your own</button>
     </div>
     <div class="what"><span><strong id="ws-what"></strong></span><span>Time cap: <strong id="ws-cap"></strong></span></div>
     <div class="term">
@@ -373,8 +388,8 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
         <div class="term"><header><span>Ubuntu or Debian</span></header><pre>sudo apt-get update
 sudo apt-get install -y git build-essential clang cmake python3 curl ca-certificates zlib1g-dev
 curl -LsSf https://astral.sh/uv/install.sh | sh   <span class="c"># then open a new shell</span></pre></div>
-        <p class="muted">Then run the start command for your workspace, at the top of this page. Expect: hdr "100% tests passed, 0 tests failed out of 6"; ffc ends with <code>./out/test_int_runner</code> and exit code 0; t-digest "GATE PASSED (base)".</p></li>
-      <li><p><strong>Allow profiling, if you have root.</strong> Ubuntu ships a setting that refuses <code>perf</code>. Without root, skip this: flags 3 and 4 say what to record instead.</p>
+        <p class="muted">Then run the start command for your workspace (step 02). Expect: hdr "100% tests passed, 0 tests failed out of 6"; ffc ends with <code>./out/test_int_runner</code> and exit code 0; t-digest "GATE PASSED (base)".</p></li>
+      <li><p><strong>Allow profiling, if you have root.</strong> Ubuntu ships a setting that refuses <code>perf</code>. Without root, skip this: step 3 of challenge 1 says what to record instead.</p>
         <div class="term"><header><span>until the next boot</span></header><pre>sudo apt-get install -y linux-tools-common linux-tools-$(uname -r)
 cat /proc/sys/kernel/perf_event_paranoid          <span class="c"># 3 or 4 refuses perf</span>
 sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
@@ -418,8 +433,8 @@ EOF
 chmod 600 ~/.config/perf-agent-workspace/mcp.env
 claude                <span class="c"># approve the project servers</span></pre></div>
         </li>
-        <li data-label="Step 2 · option B · bonus: your own workspace">
-      <p><strong>Anywhere else</strong>, such as the workspace you build for the bonus, add them yourself. Run:</p>
+        <li data-label="Step 2 · option B · challenge 2: your own workspace">
+      <p><strong>Anywhere else</strong>, such as the workspace you build for challenge 2, add them yourself. Run:</p>
       <div class="term"><header><span>add the three servers</span></header><pre>claude mcp add cpu-perf -- uvx cpu-perf==0.1.1 serve
 claude mcp add topdown -- uvx --from topdown-profiler==0.3.3 topdown mcp-serve
 claude mcp add --transport http topdown-shared <span class="c" data-fill="url">&lt;server address, after you sign in&gt;</span> \
@@ -455,8 +470,8 @@ EOF
 chmod 600 ~/.config/perf-agent-workspace/mcp.env
 codex                 <span class="c"># trust the project</span></pre></div>
         </li>
-        <li data-label="Step 2 · option B · bonus: your own workspace">
-      <p><strong>Anywhere else</strong>, such as the workspace you build for the bonus, add them yourself. Run:</p>
+        <li data-label="Step 2 · option B · challenge 2: your own workspace">
+      <p><strong>Anywhere else</strong>, such as the workspace you build for challenge 2, add them yourself. Run:</p>
       <div class="term"><header><span>add the three servers</span></header><pre>codex mcp add cpu-perf -- uvx cpu-perf==0.1.1 serve
 codex mcp add topdown -- uvx --from topdown-profiler==0.3.3 topdown mcp-serve
 cat >> ~/.codex/config.toml &lt;&lt;'EOF'
@@ -483,111 +498,153 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     </div>
   </section>
 
-  <section class="band" id="course" aria-labelledby="h-flags">
+  <section class="band" id="challenge-1" aria-labelledby="h-c1">
     <div class="band-head">
     <p class="idx">05</p>
-    <h2 id="h-flags">The course</h2>
-    <p>Five flags. Tick one when you hold the proof. The ticks are your own checklist, kept in this browser; we grade from what you hand in.</p>
+    <h2 id="h-c1">Challenge 1 <span class="muted">· required</span></h2>
+    <p>One of our three workspaces, one experiment taken through the whole loop, and evidence for every step. Time cap: 4 hours.</p>
     </div>
     <div class="band-body">
-    <ol class="course">
-      <li><label class="pennant"><input type="checkbox" id="flag-1"><span>F1</span></label>
-        <div><h3>The gate holds</h3><p>Clone, build, and pass the correctness gate on unchanged code, before any timing. The agent cannot edit the benchmark or the gate.</p><p class="proof">Proof: the gate command and its output, in your experiment folder.</p></div></li>
-      <li><label class="pennant"><input type="checkbox" id="flag-2"><span>F2</span></label>
-        <div><h3>Know your noise</h3><p>Run the same binary against itself and state the noise floor of your machine, today. On a laptop it can be 10% or more. That is a finding, not a failure.</p><p class="proof">Proof: the A/A runs, the floor as a percentage, the core you pinned to and what else was running.</p></div></li>
-      <li><label class="pennant"><input type="checkbox" id="flag-3"><span>F3</span></label>
-        <div><h3>Read the profile</h3><p>Collect a sampling profile or a top-down breakdown for one benchmark row and compare it with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. If your machine refuses hardware counters, record the command, the error and the setting, and work from the reference. With a capture of your own, push it to the profile server and diff it against ours there.</p><p class="proof">Proof: your numbers beside ours, and one sentence on what they tell you to try.</p></div></li>
-      <li><label class="pennant"><input type="checkbox" id="flag-4"><span>F4</span></label>
-        <div><h3>Plant it on the shared server</h3><p>Push one top-down run to the shared server, labelled <code>experiment=&lt;your experiment id&gt;</code>, and find our baseline runs there. No counters on your machine? Query our runs and record "not pushed" with the reason: that takes the flag too.</p><p class="proof">Proof: the run id, or the query you ran and why you could not push.</p></div></li>
-      <li><label class="pennant"><input type="checkbox" id="flag-5"><span>F5</span></label>
-        <div><h3>One experiment, one verdict</h3><p>Profile, hypothesis, change, gate, measure, decide. Baseline and candidate interleaved, judged against your noise floor. The hypothesis must not already be in the workspace's experiment log.</p><p class="proof">Proof: one experiment entry with exact commands, run count, variance, result, verdict, and the paths you rejected.</p></div></li>
+    <div class="goal"><p class="idx">The goal of challenge 1</p><p>Prove you can run our optimization loop end to end. In one of our three workspaces, take at least one experiment from idea to verdict, and back every step with a measurement.</p></div>
+    <div class="brief">
+      <div><p class="idx">What you do</p><p>In the workspace you picked (step 02), take <strong>at least one experiment</strong> from idea to verdict, following the optimization loop at the top of this page. More than one is welcome; each gets its own folder and its own verdict.</p></div>
+      <div><p class="idx">What counts as done</p><p>Every step below leaves <strong>empirical evidence</strong> in your repository: the exact command, its output, and the numbers. A claim without the run behind it does not count.</p></div>
+      <div><p class="idx">What a good result is</p><p>A verdict you can defend: ACCEPT, REJECT or PARK. "No effect, and here is the measurement that shows it" is a full result. A speed-up inside your noise floor is not.</p></div>
+    </div>
+    <p>The loop and its accept rule are defined in <code>AGENTS.md</code> of the workspace ("The optimization loop"); <code>docs/PARTICIPANTS.md</code> has the commands; the <code>optimize</code> skill is the coordinator's procedure for one round. Do the six steps in order. The ticks are your own checklist, kept in this browser; we grade from what you hand in.</p>
+    <ol class="todo">
+      <li><label class="pennant"><input type="checkbox" id="flag-1"><span>1</span></label>
+        <div><h3>Pass the gate on unchanged code</h3>
+        <p>Clone, build, and pass the correctness gate before you time or change anything. The start command in step 02 does this. Your agent must not be able to edit the benchmark or the gate.</p>
+        <p class="proof"><strong>Evidence:</strong> the gate command and its output, saved in your experiment folder.</p></div></li>
+      <li><label class="pennant"><input type="checkbox" id="flag-2"><span>2</span></label>
+        <div><h3>Measure your noise floor</h3>
+        <p>Run the same binary against itself (an A/A run) and state the noise floor of your machine, today. On a laptop it can be 10% or more. That is a finding, not a failure, and every later number is judged against it.</p>
+        <p class="proof"><strong>Evidence:</strong> the A/A runs, the floor as a percentage, the core you pinned to and what else was running.</p></div></li>
+      <li><label class="pennant"><input type="checkbox" id="flag-3"><span>3</span></label>
+        <div><h3>Profile the baseline and compare it with ours</h3>
+        <p>For the benchmark row you will target, collect a sampling profile and a top-down breakdown. Compare them with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. Push your profile to your private space on the profile server, and your top-down run to the shared server, labelled <code>experiment=&lt;your experiment id&gt;</code>; find our baseline runs there.</p>
+        <p>If your machine refuses hardware counters: record the command, the error and the setting, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
+        <p class="proof"><strong>Evidence:</strong> your numbers beside ours, the run id on the shared server (or the query you ran and why you could not push), and one sentence on what the profile tells you to try.</p></div></li>
+      <li><label class="pennant"><input type="checkbox" id="flag-4"><span>4</span></label>
+        <div><h3>Run the population round</h3>
+        <p>Bring one idea, backed by the profile from step 3. It must not already be in the workspace's experiment log (<code>experiments/EXPERIMENTS.md</code>). Have your agent coordinate one round: it writes the brief, three independent agents each return one proposal, they vote, and one proposal wins or the round ends without agreement.</p>
+        <div class="term"><header><span>ask your agent</span></header><pre class="wrap">Use the optimize skill. Coordinate one round of the optimization loop in AGENTS.md for this idea: &lt;your idea and the evidence for it&gt;</pre></div>
+        <p class="proof"><strong>Evidence:</strong> <code>experiments/&lt;your experiment id&gt;/population/</code> with <code>brief.md</code>, one <code>proposal-&lt;n&gt;.md</code> per agent, and <code>votes.md</code>.</p></div></li>
+      <li><label class="pennant"><input type="checkbox" id="flag-5"><span>5</span></label>
+        <div><h3>Benchmark it, then verify it a second time</h3>
+        <p>Run the correctness gate on the change. Then time baseline and candidate interleaved, in one session, and judge the difference against your noise floor from step 2. If there is a gain, confirm the mechanism independently: the profile or the top-down breakdown of the same binaries must show what the hypothesis predicted.</p>
+        <p class="proof"><strong>Evidence:</strong> the exact commands, the run count, the variance, the result per benchmark row, and the second verification (or why it could not be done on your machine).</p></div></li>
+      <li><label class="pennant"><input type="checkbox" id="flag-6"><span>6</span></label>
+        <div><h3>Decide, and write it down</h3>
+        <p>ACCEPT, REJECT or PARK, by the accept rule in <code>AGENTS.md</code>. Add the entry to the experiment log, including the paths you tried and rejected. Without hardware counters the strongest verdict is PARK. Then commit and push everything to your repository.</p>
+        <p class="proof"><strong>Evidence:</strong> one experiment entry with commands, numbers, verdict and rejected paths, in <code>experiments/EXPERIMENTS.md</code> and your experiment folder.</p></div></li>
     </ol>
     <p class="tally" id="tally" aria-live="polite"></p>
-    </div>
-  </section>
-
-  <section class="band" id="handin" aria-labelledby="h-hand">
-    <div class="band-head">
-    <p class="idx">06</p>
-    <h2 id="h-hand">Hand in</h2>
-    <p>Three things are required. Each is saved under your login as soon as you save or upload it, and you can change it until your login expires.</p>
-    </div>
-    <div class="band-body">
-    <p class="needs-login"><strong>Not signed in.</strong> The highlighted parts of the commands below fill in with your own values when you <a href="#signin">sign in (step 01)</a>.</p>
     <div class="note">
       <p><strong>Stuck, or unsure what is expected?</strong> Ask, at any point. Reply to the email that brought you here; you have the address. Asking a good question never counts against you.</p>
     </div>
-    <div class="status" id="handin-status">
-      <p class="idx">Required to finish</p>
-      <ul>
-        <li id="st-repo"><span class="state bad">Missing</span> Repository link</li>
-        <li id="st-summary"><span class="state bad">Missing</span> Executive summary</li>
-        <li id="st-upload"><span class="state bad">Missing</span> Agent transcripts</li>
-      </ul>
-    </div>
-    <ol class="handin">
-      <li>
-        <p class="tag req">Required · 1 of 3</p>
-        <h3>Your repository</h3>
-        <p>Paste the link to your fork of hdr, ffc or t-digest with your work. It must contain your experiment entry (flag 5). A private repository is fine: invite the GitHub user <code>fcostaoliveira</code> to it. Add <code>fcostaoliveira</code> to every invitation you send for this exercise, including a bonus repository.</p>
-        <div class="field">
-          <label for="repo-url">Repository link</label>
-          <input type="url" id="repo-url" placeholder="https://github.com/you/your-workspace" disabled>
-          <button type="button" class="act" id="repo-save" disabled>Save link</button>
-        </div>
-        <p class="muted" id="repo-msg" aria-live="polite"></p>
-      </li>
-      <li>
-        <p class="tag req">Required · 2 of 3</p>
-        <h3 id="h-summary">Executive summary</h3>
-        <p>One page, in Markdown, that an executive could act on. Write on the left; the right side shows how it reads. Keep the headings: what you built, what you found, how confident you are, what the agent got wrong and how you caught it, why this target and this benchmark, and your setup. Under setup, name your machine and system; if it is not Ubuntu, say what you changed in the install and setup steps to make them work.</p>
-        <div class="editor">
-      <textarea id="summary-text" spellcheck="true" disabled placeholder="Sign in (step 01) to write your summary."></textarea>
-          <div class="preview" id="summary-preview" aria-label="Preview"></div>
-        </div>
-        <div class="actions">
-      <button type="button" class="act" id="summary-save" disabled>Save summary</button>
-      <span class="muted" id="summary-msg" aria-live="polite"></span>
-        </div>
-
-      </li>
-      <li>
-        <p class="tag req">Required · 3 of 3</p>
-        <h3 id="h-upload">Agent transcripts</h3>
-        <p>Your agent keeps a full log of every session on your machine. Read the logs first and remove any API key or password you pasted into a prompt. Then upload them, with the command or from this browser.</p>
-        <div class="term"><header><span>pack and upload, from inside your clone</span></header><pre><span class="c"># Claude Code: the sessions of this clone. Codex: all sessions (it files them by date, not by project).</span>
-<span class="c"># Drop the -C part of a tool you did not use.</span>
-tar czf transcripts.tgz \
-  -C ~/.claude/projects "$(pwd | sed 's#[^A-Za-z0-9]#-#g')" \
-  -C ~/.codex sessions
-curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c" data-fill="password">&lt;password&gt;</span>' -T transcripts.tgz \
-  <span class="c" data-fill="api">&lt;server address, after you sign in&gt;</span>/upload/transcripts.tgz</pre></div>
-        <div class="actions">
-      <input type="file" id="upload-files" multiple disabled>
-      <button type="button" class="act" id="upload-go" disabled>Upload from this browser</button>
-      <span class="muted" id="upload-msg" aria-live="polite"></span>
-        </div>
-        <ul id="upload-list" class="muted"></ul>
-      </li>
-      <li>
-        <p class="tag opt">Bonus</p>
-        <h3>A workspace of your own</h3>
-        <p>If you also built a workspace from scratch, add its link and a short paragraph about it at the end of your executive summary, under a heading "Bonus". If it is private, invite <code>fcostaoliveira</code>. It can only add to your result; it never replaces the three required items.</p>
-      </li>
-      <li>
-        <p class="tag opt">Optional</p>
-        <h3>A pull request</h3>
-        <p>You may open a draft pull request against any Redis performance-related repository as part of your work. It earns no extra points, and it is public under your GitHub name, so it is your call. For repositories outside the <code>redis-performance</code> organisation, open one only for a result that is clear of your noise floor.</p>
-      </li>
-    </ol>
+    <div id="submit-1"></div>
     </div>
   </section>
+
+  <section class="band" id="challenge-2" aria-labelledby="h-c2">
+    <div class="band-head">
+    <p class="idx">06</p>
+    <h2 id="h-c2">Challenge 2 <span class="muted">· bonus</span></h2>
+    <p>The same loop, on a Redis-related project or library you choose, in a workspace you build. Time cap: 6 more hours. Do challenge 1 first.</p>
+    </div>
+    <div class="band-body">
+    <div class="goal"><p class="idx">The goal of challenge 2</p><p>Prove you can take the same loop somewhere new. Build an agent workspace for a Redis-related project or library you choose, and take at least one experiment through it, with the same evidence.</p></div>
+    <div class="brief">
+      <div><p class="idx">What you do</p><p>Pick a Redis-related project or library and build an agent workspace for it from scratch. Then take <strong>at least one experiment</strong> through the same six steps as in challenge 1, with the same evidence.</p></div>
+      <div><p class="idx">What you can pick</p><p>The sky is the limit. A benchmark client (memtier_benchmark, redis-benchmark), a Redis client (hiredis, redis-py, go-redis, Jedis, lettuce), a library Redis or its tools depend on (jemalloc, Lua, libevent), a Redis module, or Redis itself. Say in your summary why you chose it.</p></div>
+      <div><p class="idx">How it counts</p><p>It can only add to your result. It can lift a borderline challenge 1; it cannot replace it or rescue a failed one.</p></div>
+    </div>
+    <p>There is no one-liner here: building the workspace is the challenge. Borrow freely from ours.</p>
+    <div class="term"><header><span>the minimum your workspace needs</span></header><pre><span class="c"># a benchmark harness the agent cannot edit</span>
+<span class="c"># a correctness gate that runs before any measurement</span>
+<span class="c"># an AGENTS.md with the optimization loop and the accept rule, and an optimize skill</span>
+<span class="c"># an A/A baseline with a measured noise floor</span>
+<span class="c"># an experiment log with at least one experiment and its verdict</span>
+<span class="c"># a model to borrow from:</span>
+git clone --recurse-submodules https://github.com/redis-performance/hdr-agent-workspace.git</pre></div>
+    <ul>
+      <li><strong>Steps 1 to 6 of challenge 1 apply as written,</strong> with two differences: in step 3 you compare against a baseline you collect yourself, and pushing to our shared top-down server is optional.</li>
+      <li><strong>Connecting your agent:</strong> use option B in step 04.</li>
+      <li><strong>A pull request is optional.</strong> You may open a draft pull request against the project you worked on, or any Redis performance-related repository. It earns no extra points, and it is public under your GitHub name, so it is your call. Outside the <code>redis-performance</code> organisation, open one only for a result that is clear of your noise floor.</li>
+    </ul>
+    <div id="submit-2"></div>
+    </div>
+  </section>
+
+  <template id="submit-tpl">
+    <div class="submit" role="group" aria-labelledby="h-submit-__N__">
+      <header>
+        <p class="tag __TAGCLASS__">__TAG__</p>
+        <h3 id="h-submit-__N__">Hand in challenge __N__</h3>
+        <p>__INTRO__ Each part is saved under your login as soon as you save or upload it, and you can change it until your login expires.</p>
+        <p class="needs-login"><strong>Not signed in.</strong> The fields below unlock when you <a href="#signin">sign in (step 01)</a>.</p>
+        <div class="status">
+          <ul>
+            <li data-st="repo"><span class="state bad">Missing</span> Repository link</li>
+            <li data-st="summary"><span class="state bad">Missing</span> Executive summary</li>
+            <li data-st="upload"><span class="state bad">Missing</span> Agent transcripts</li>
+          </ul>
+        </div>
+      </header>
+      <ol class="handin">
+        <li>
+          <p class="tag __TAGCLASS__">Part 1 of 3</p>
+          <h3>Repository</h3>
+          <p>__REPO__ A private repository is fine: invite the GitHub user <code>fcostaoliveira</code>. Add <code>fcostaoliveira</code> to every invitation you send for this exercise.</p>
+          <div class="field">
+            <label for="repo-url-__N__">Repository link, challenge __N__</label>
+            <input type="url" id="repo-url-__N__" data-role="repo-url" placeholder="__PLACEHOLDER__" disabled>
+            <button type="button" class="act" data-role="repo-save" disabled>Save link</button>
+          </div>
+          <p class="muted" data-role="repo-msg" aria-live="polite"></p>
+        </li>
+        <li>
+          <p class="tag __TAGCLASS__">Part 2 of 3</p>
+          <h3>Executive summary</h3>
+          <p>One page, in Markdown, that an executive could act on. Write on the left; the right side shows how it reads. Keep the headings of the template. __SUMMARY__</p>
+          <div class="editor">
+            <textarea data-role="summary-text" aria-label="Executive summary, challenge __N__" spellcheck="true" disabled placeholder="Sign in (step 01) to write your summary."></textarea>
+            <div class="preview" data-role="summary-preview" aria-label="Preview"></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="act" data-role="summary-save" disabled>Save summary</button>
+            <span class="muted" data-role="summary-msg" aria-live="polite"></span>
+          </div>
+        </li>
+        <li>
+          <p class="tag __TAGCLASS__">Part 3 of 3</p>
+          <h3>Agent transcripts</h3>
+          <p>Your agent keeps a full log of every session on your machine. Read the logs first and remove any API key or password you pasted into a prompt. Then upload the sessions of this challenge, with the command or from this browser.</p>
+          <div class="term"><header><span>challenge __N__: pack and upload, from inside your clone</span></header><pre><span class="c"># Claude Code: the sessions of this clone. Codex: all sessions (it files them by date, not by project).</span>
+<span class="c"># Drop the -C part of a tool you did not use.</span>
+tar czf transcripts-__N__.tgz \
+  -C ~/.claude/projects "$(pwd | sed 's#[^A-Za-z0-9]#-#g')" \
+  -C ~/.codex sessions
+curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="c" data-fill="password">&lt;password&gt;</span>' -T transcripts-__N__.tgz \
+  <span class="c" data-fill="api">&lt;server address, after you sign in&gt;</span>/upload__SLOT__/transcripts-__N__.tgz</pre></div>
+          <div class="actions">
+            <input type="file" data-role="upload-files" aria-label="Transcript files, challenge __N__" multiple disabled>
+            <button type="button" class="act" data-role="upload-go" disabled>Upload from this browser</button>
+            <span class="muted" data-role="upload-msg" aria-live="polite"></span>
+          </div>
+          <ul data-role="upload-list" class="muted"></ul>
+        </li>
+      </ol>
+    </div>
+  </template>
 
   <section class="band" id="scoring" aria-labelledby="h-score">
     <div class="band-head">
     <p class="idx">07</p>
     <h2 id="h-score">How it is scored</h2>
-    <p>Seven dimensions, each 1 to 4, on the required part. To pass: an average of 3 or more, and nothing below 2. The bonus can lift a borderline result; it cannot rescue a failed one. You have one week; the time cap is working time, on your honour.</p>
+    <p>Seven dimensions, each 1 to 4, on challenge 1. To pass: an average of 3 or more, and nothing below 2. Challenge 2 can lift a borderline result; it cannot rescue a failed one. You have one week; the time cap is working time, on your honour.</p>
     </div>
     <div class="band-body">
     <div class="wrap"><table>
@@ -602,7 +659,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     </table></div>
     <div class="cols">
       <div>
-        <h3>What loses a flag</h3>
+        <h3>What loses points</h3>
         <ul>
           <li>A gain claimed inside the noise floor.</li>
           <li>No A/A run, or no variance reported.</li>
@@ -632,18 +689,36 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   var WS = {
     hdr: { what: 'HdrHistogram_c: latency histogram recording and percentile queries', cap: '4 hours', file: 'hdr-agent-workspace',
       cmd: start('hdr-agent-workspace', ['COMPILER=gcc scripts/build-bench.sh', 'ctest --test-dir HdrHistogram_c/build/gcc --output-on-failure']),
-      next: 'Builds the benchmark drivers and runs the gate (flag 1). Then open docs/PARTICIPANTS.md. Add something real to the workspace: a new benchmark, target path, architecture or review gate.' },
+      next: 'Builds the benchmark drivers and runs the gate (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. Then set up your machine and your agent (steps 03 and 04) and start challenge 1 (step 05).' },
     ffc: { what: 'ffc: a C float parser, measured inside a number-parsing harness', cap: '4 hours', file: 'ffc-agent-workspace',
       cmd: start('ffc-agent-workspace', ['scripts/build-bench.sh', 'make -C ffc test']),
-      next: 'Patches and verifies the harness, builds it, and runs the first gate stage (flag 1). Then open docs/PARTICIPANTS.md. Add something real to the workspace: a new benchmark, target path, architecture or review gate.' },
+      next: 'Patches and verifies the harness, builds it, and runs the first gate stage (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. Then set up your machine and your agent (steps 03 and 04) and start challenge 1 (step 05).' },
     tdigest: { what: 't-digest-c: quantile sketches, seven benchmark families', cap: '4 hours', file: 't-digest-agent-workspace',
       cmd: start('t-digest-agent-workspace', ['FUZZ=1 scripts/perf-gate.sh base', 'scripts/perf-build.sh base']),
-      next: 'Runs the gate on unchanged code and builds the baseline (flag 1). Then open docs/PARTICIPANTS.md. Add something real to the workspace: a new benchmark, target path, architecture or review gate.' },
-    own: { what: 'Bonus, after one of ours: any Redis dependency or client, such as hiredis, jemalloc, Lua, redis-py, go-redis, Jedis', cap: '6 more hours', file: 'your own workspace',
-      cmd: ['# Bonus. No one-liner: building the workspace is the exercise. You need, at minimum:', '#   a benchmark harness the agent cannot edit', '#   a correctness gate that runs before any measurement',
-            '#   an AGENTS.md or a skills file', '#   an A/A baseline with a measured noise floor', '# Borrow freely from ours:', 'git clone --recurse-submodules ' + org + 'hdr-agent-workspace.git'],
-      next: 'This is the bonus. It does not replace the required part: take the five flags on hdr, ffc or t-digest first. In your own workspace the same five flags apply; flag 3 compares against a baseline you collect yourself, and flag 4 is optional.' }
+      next: 'Runs the gate on unchanged code and builds the baseline (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. Then set up your machine and your agent (steps 03 and 04) and start challenge 1 (step 05).' }
   };
+  // The two places to hand in are built from one template. Challenge 1 uses the routes repo, summary and
+  // upload/<name>; challenge 2 the same with the suffix 2.
+  var SUBMIT = [
+    { n: '1', slot: '', tag: 'Required', tagClass: 'req', placeholder: 'https://github.com/you/hdr-agent-workspace',
+      intro: 'Three parts, all required.',
+      repo: 'The link to your fork of hdr, ffc or t-digest, with your experiment folder and log entry in it.',
+      summary: 'Under setup, name your machine and system; if it is not Ubuntu, say what you changed in the install and setup steps to make them work.',
+      template: '# What I did\n\nWorkspace: \nExperiments (id and verdict): \n\n# What I found\n\n\n# How confident I am\n\nNoise floor: \n\n# What the agent got wrong, and how I caught it\n\n\n# Why this target and this benchmark\n\n\n# My setup\n\nMachine and system: \nIf not Ubuntu, what I changed in the setup steps: \n' },
+    { n: '2', slot: '2', tag: 'Bonus', tagClass: 'opt', placeholder: 'https://github.com/you/your-workspace',
+      intro: 'Only if you did challenge 2. Then all three parts are needed, the same as for challenge 1.',
+      repo: 'The link to the workspace you built, with its experiment folder and log entry in it.',
+      summary: 'Say which project you chose and why, and how your workspace keeps the agent from gaming the benchmark.',
+      template: '# The project I chose, and why\n\n\n# The workspace I built\n\nHarness: \nCorrectness gate: \nHow the agent is kept from editing them: \n\n# What I did\n\nExperiments (id and verdict): \n\n# What I found\n\n\n# How confident I am\n\nNoise floor: \n\n# What the agent got wrong, and how I caught it\n\n\n# My setup\n\nMachine and system: \n' }
+  ];
+  SUBMIT.forEach(function (c) {
+    var html = document.getElementById('submit-tpl').innerHTML;
+    [['__N__', c.n], ['__SLOT__', c.slot], ['__TAGCLASS__', c.tagClass], ['__TAG__', c.tag], ['__INTRO__', c.intro],
+     ['__REPO__', c.repo], ['__SUMMARY__', c.summary], ['__PLACEHOLDER__', c.placeholder]].forEach(function (x) { html = html.split(x[0]).join(x[1]); });
+    c.box = document.getElementById('submit-' + c.n); c.box.innerHTML = html;
+    c.el = function (role) { return c.box.querySelector('[data-role="' + role + '"]'); };
+  });
+
   var cmd = document.getElementById('cmd'), buttons = document.querySelectorAll('.pick button[data-ws]'), current = 'hdr';
   function oneLine(lines) { return lines[0].charAt(0) === '#' ? lines.join('\n') : lines.join(' && \\\n  '); }
   var liveWs = 'hdr';   // the workspace the live panel and the hints follow: the last one picked
@@ -675,15 +750,15 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     setTimeout(function () { copy.textContent = 'Copy'; }, 1800);
   });
 
-  var boxes = document.querySelectorAll('.course input'), tally = document.getElementById('tally');
+  var boxes = document.querySelectorAll('.todo input'), tally = document.getElementById('tally');
   function count() {
     var n = 0, state = [];
     boxes.forEach(function (b) { if (b.checked) n++; state.push(b.checked ? 1 : 0); });
-    tally.textContent = n + ' of ' + boxes.length + ' flags held';
-    try { localStorage.setItem('ctf-flags', state.join('')); } catch (e) {}
+    tally.textContent = n + ' of ' + boxes.length + ' steps done';
+    try { localStorage.setItem('ctf-steps', state.join('')); } catch (e) {}
   }
   var saved = '', ws = 'hdr';
-  try { saved = localStorage.getItem('ctf-flags') || ''; ws = localStorage.getItem('ctf-ws') || 'hdr'; } catch (e) {}
+  try { saved = localStorage.getItem('ctf-steps') || ''; ws = localStorage.getItem('ctf-ws') || 'hdr'; } catch (e) {}
   boxes.forEach(function (b, i) { if (saved.charAt(i) === '1') b.checked = true; b.addEventListener('change', count); });
   show(ws); count();
 
@@ -746,7 +821,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   }
   buttons.forEach(function (b) { b.addEventListener('click', function () { track('workspace', b.dataset.ws); }); });
   agents.forEach(function (b) { b.addEventListener('click', function () { track('agent', b.dataset.agent); }); });
-  boxes.forEach(function (b, i) { b.addEventListener('change', function () { track('flag', 'F' + (i + 1) + (b.checked ? ' held' : ' cleared')); }); });
+  boxes.forEach(function (b, i) { b.addEventListener('change', function () { track('flag', 'C1 step ' + (i + 1) + (b.checked ? ' done' : ' cleared')); }); });
 
   // Every command block gets a copy button; copying (by button or by hand) is recorded.
   function labelOf(term) {
@@ -770,58 +845,62 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   });
   copy.addEventListener('click', function () { track('copy', 'start: ' + current); });
 
-  // The executive summary: Markdown on the left, preview on the right, saved under the login.
-  // What is required to finish, and whether each part is saved on our side.
-  var handin = { repo: false, summary: false, upload: false }, repoUrl = document.getElementById('repo-url'), repoSave = document.getElementById('repo-save'), repoMsg = document.getElementById('repo-msg');
-  var TEMPLATE = '# What I built\n\n\n# What I found\n\n\n# How confident I am\n\n\n# What the agent got wrong, and how I caught it\n\n\n# Why this target and this benchmark\n\n\n# My setup\n\nMachine and system: \nIf not Ubuntu, what I changed in the setup steps: \n';
-  function status() {
-    [['st-repo', handin.repo], ['st-summary', handin.summary], ['st-upload', handin.upload]].forEach(function (x) {
-      var st = document.getElementById(x[0]).querySelector('.state');
-      st.className = 'state' + (x[1] ? '' : ' bad'); st.textContent = x[1] ? 'Saved' : 'Missing';
+  // One place to hand in per challenge: repository link, executive summary (Markdown on the left, preview
+  // on the right) and transcripts, all saved under the login.
+  SUBMIT.forEach(function (c) {
+    var state = { repo: false, summary: false, upload: false }, dirty = false, missing = c.slot ? 'Not handed in' : 'Missing';
+    var repoUrl = c.el('repo-url'), repoSave = c.el('repo-save'), repoMsg = c.el('repo-msg'),
+        sumText = c.el('summary-text'), sumPrev = c.el('summary-preview'), sumSave = c.el('summary-save'), sumMsg = c.el('summary-msg'),
+        upFiles = c.el('upload-files'), upGo = c.el('upload-go'), upMsg = c.el('upload-msg'), upList = c.el('upload-list');
+    function status() {
+      ['repo', 'summary', 'upload'].forEach(function (k) {
+        var st = c.box.querySelector('[data-st="' + k + '"] .state');
+        st.className = 'state' + (state[k] ? '' : ' bad'); st.textContent = state[k] ? 'Saved' : missing;
+      });
+    }
+    function preview() { sumPrev.innerHTML = md(sumText.value || '*Your preview appears here.*'); }
+    function showUploads(list) {
+      upList.textContent = '';
+      (list || []).forEach(function (u) {
+        var li = document.createElement('li');
+        li.textContent = u.name + ' · ' + (u.size / 1048576).toFixed(u.size < 1048576 ? 2 : 1) + ' MB · ' + u.time.replace('T', ' ').replace('Z', ' UTC');
+        upList.appendChild(li);
+      });
+    }
+    repoSave.addEventListener('click', function () {
+      repoMsg.textContent = 'Saving…';
+      api('repo' + c.slot, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: repoUrl.value.trim() }) }).then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'not saved'); state.repo = !!repoUrl.value.trim(); status(); repoMsg.textContent = 'Saved.'; });
+      }).catch(function (e) { repoMsg.textContent = 'Not saved: ' + (e.message || 'the server did not answer') + '.'; });
     });
-  }
-  repoSave.addEventListener('click', function () {
-    repoMsg.textContent = 'Saving…';
-    api('repo', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url: repoUrl.value.trim() }) }).then(function (r) {
-      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'not saved'); handin.repo = !!repoUrl.value.trim(); status(); repoMsg.textContent = 'Saved.'; });
-    }).catch(function (e) { repoMsg.textContent = 'Not saved: ' + (e.message || 'the server did not answer') + '.'; });
-  });
-
-  var sumText = document.getElementById('summary-text'), sumPrev = document.getElementById('summary-preview'),
-      sumSave = document.getElementById('summary-save'), sumMsg = document.getElementById('summary-msg'), sumDirty = false;
-  function preview() { sumPrev.innerHTML = md(sumText.value || '*Your preview appears here.*'); }
-  sumText.addEventListener('input', function () { sumDirty = true; sumMsg.textContent = 'Not saved yet.'; preview(); });
-  sumSave.addEventListener('click', function () {
-    sumMsg.textContent = 'Saving…';
-    api('summary', { method: 'PUT', headers: { 'Content-Type': 'text/markdown' }, body: sumText.value }).then(function (r) {
-      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'not saved'); sumDirty = false; handin.summary = sumText.value.trim().length > 0; status(); sumMsg.textContent = 'Saved at ' + new Date().toLocaleTimeString() + '.'; });
-    }).catch(function (e) { sumMsg.textContent = 'Not saved: ' + (e.message || 'the server did not answer') + '.'; });
-  });
-  preview();
-
-  // Transcript upload from the browser.
-  var upFiles = document.getElementById('upload-files'), upGo = document.getElementById('upload-go'),
-      upMsg = document.getElementById('upload-msg'), upList = document.getElementById('upload-list');
-  function showUploads(list) {
-    upList.textContent = '';
-    (list || []).forEach(function (u) {
-      var li = document.createElement('li');
-      li.textContent = u.name + ' · ' + (u.size / 1048576).toFixed(u.size < 1048576 ? 2 : 1) + ' MB · ' + u.time.replace('T', ' ').replace('Z', ' UTC');
-      upList.appendChild(li);
+    sumText.addEventListener('input', function () { dirty = true; sumMsg.textContent = 'Not saved yet.'; preview(); });
+    sumSave.addEventListener('click', function () {
+      sumMsg.textContent = 'Saving…';
+      api('summary' + c.slot, { method: 'PUT', headers: { 'Content-Type': 'text/markdown' }, body: sumText.value }).then(function (r) {
+        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'not saved'); dirty = false; state.summary = sumText.value.trim().length > 0; status(); sumMsg.textContent = 'Saved at ' + new Date().toLocaleTimeString() + '.'; });
+      }).catch(function (e) { sumMsg.textContent = 'Not saved: ' + (e.message || 'the server did not answer') + '.'; });
     });
-  }
-  upGo.addEventListener('click', function () {
-    var files = Array.prototype.slice.call(upFiles.files || []);
-    if (!files.length) { upMsg.textContent = 'Choose one or more files first.'; return; }
-    var i = 0;
-    (function next() {
-      if (i >= files.length) { upMsg.textContent = 'Uploaded ' + files.length + (files.length === 1 ? ' file.' : ' files.'); upFiles.value = ''; return; }
-      var f = files[i], name = f.name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 100) || 'file';
-      upMsg.textContent = 'Uploading ' + f.name + ' (' + (i + 1) + ' of ' + files.length + ')…';
-      api('upload/' + name, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) {
-        return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'refused'); showUploads(j.uploads); handin.upload = true; status(); i++; next(); });
-      }).catch(function (e) { upMsg.textContent = f.name + ' was not uploaded: ' + (e.message || 'the server did not answer') + '.'; });
-    })();
+    upGo.addEventListener('click', function () {
+      var files = Array.prototype.slice.call(upFiles.files || []);
+      if (!files.length) { upMsg.textContent = 'Choose one or more files first.'; return; }
+      var i = 0;
+      (function next() {
+        if (i >= files.length) { upMsg.textContent = 'Uploaded ' + files.length + (files.length === 1 ? ' file.' : ' files.'); upFiles.value = ''; return; }
+        var f = files[i], name = f.name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '').slice(0, 100) || 'file';
+        upMsg.textContent = 'Uploading ' + f.name + ' (' + (i + 1) + ' of ' + files.length + ')…';
+        api('upload' + c.slot + '/' + name, { method: 'PUT', headers: { 'Content-Type': 'application/octet-stream' }, body: f }).then(function (r) {
+          return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'refused'); showUploads(j.uploads); state.upload = true; status(); i++; next(); });
+        }).catch(function (e) { upMsg.textContent = f.name + ' was not uploaded: ' + (e.message || 'the server did not answer') + '.'; });
+      })();
+    });
+    c.signedIn = function (me) {   // unlock the fields and show what is already saved for this challenge
+      [repoUrl, repoSave, sumText, sumSave, upFiles, upGo].forEach(function (el) { el.disabled = false; });
+      var repo = me['repo' + c.slot] || '', summary = me['summary' + c.slot] || '', uploads = me['uploads' + c.slot] || [];
+      repoUrl.value = repo; state.repo = !!repo; state.summary = !!summary; state.upload = uploads.length > 0; status();
+      if (!dirty) { sumText.value = summary || c.template; preview(); if (!summary) sumMsg.textContent = 'A template is filled in. Nothing is saved until you press Save summary.'; }
+      showUploads(uploads);
+    };
+    status(); preview();
   });
 
   // Live data, fetched by our API from the two servers with this candidate's own user and password.
@@ -918,15 +997,12 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       var hasClaude = !!me.anthropic_api_key;
       document.getElementById('agent-claude').hidden = !hasClaude;
       agent(hasClaude && savedAgent === 'claude' ? 'claude' : 'codex');
-      [sumText, sumSave, upFiles, upGo, repoUrl, repoSave].forEach(function (el) { el.disabled = false; });
       document.getElementById('shell').classList.add('authed');
       document.getElementById('rail-auth-text').textContent = 'Signed in as ' + me.user;
       document.getElementById('hero-cta').textContent = 'Signed in as ' + me.user;
-      document.getElementById('hero-auth').textContent = 'Next: pick your ground (step 02).';
-      repoUrl.value = me.repo || ''; handin.repo = !!me.repo; handin.summary = !!me.summary; handin.upload = (me.uploads || []).length > 0; status();
+      document.getElementById('hero-auth').textContent = 'Next: pick your workspace (step 02).';
       loadLive(password);
-      if (!sumDirty) { sumText.value = me.summary || TEMPLATE; preview(); if (!me.summary) sumMsg.textContent = 'A template is filled in. Nothing is saved until you press Save summary.'; }
-      showUploads(me.uploads);
+      SUBMIT.forEach(function (c) { c.signedIn(me); });
       msg.textContent = 'Signed in as ' + me.user + '. Your login' + (me.openai_api_key || me.anthropic_api_key ? ' and your API key' + (me.openai_api_key && me.anthropic_api_key ? 's' : '') + ' are' : ' is') + ' now in every command below' + (me.openai_api_key || me.anthropic_api_key ? '' : '; no API key is attached to this login yet') + '. Valid until the end of ' + me.expires + ' (UTC).';
     }).catch(function (e) {
       msg.textContent = /^(The|This) /.test(String(e && e.message)) ? e.message

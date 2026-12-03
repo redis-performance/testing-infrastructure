@@ -118,7 +118,11 @@ aws ssm put-parameter --profile bench --region us-east-1 --type SecureString --o
 ```
 
 Both pages talk to a small API (`site/app.py`, user `ctf`, 127.0.0.1:8001) through nginx, which
-authenticates every request and names the user to it. It keeps what candidates produce in the site
+authenticates every request and names the user to it. The exercise has two challenges, each with its own
+place to hand in on the page: challenge 1 (required, one of the three workspaces) and challenge 2 (bonus, a
+workspace the candidate builds for a Redis-related project). Each takes a repository link, an executive
+summary and transcripts; the manager's table shows them as C1 and C2. Challenge 2 is stored beside
+challenge 1 with the suffix `.2` (`summary/<user>.2.md`, `uploads/<user>.2/`). It keeps what candidates produce in the site
 bucket: `state/` (sign-ins and page events), `summary/` (the executive summary, Markdown) and `uploads/`
 (agent transcripts, up to 300 MB a file and 1 GB a candidate, deleted after 90 days). The candidates'
 page says what is recorded. The instance role may write only those prefixes and the `candidates/`
