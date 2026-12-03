@@ -13,9 +13,9 @@ module "cluster" {
     }
   }
 
-  manage_master_user_password = false
-  master_password_wo          = "G3Oz1IKNYZWu9KvS9BqBKR8i"
-  master_password_wo_version  = 1
+  # The master password is generated and rotated by RDS in Secrets Manager; nothing reads it from here.
+  # Applications use their own roles (README.md), never the master login.
+  manage_master_user_password = true
   master_username             = "postgres"
 
   vpc_id               = data.terraform_remote_state.us_east_1_common.outputs.perf_cto_vpc_id
