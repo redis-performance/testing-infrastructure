@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <style>body{margin:0}[hidden]{display:none!important}</style>
+</head>
+<body>
 <title>Conquer the Flag</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
 <style>
@@ -224,8 +226,6 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
-</head>
-<body>
 
 <div class="shell" id="shell">
 <nav class="rail" aria-label="Sections">
@@ -234,7 +234,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
   <ol>
     <li><a href="#goal"><span>00</span>The goal</a></li>
     <li><a href="#signin"><span>01</span>Sign in</a></li>
-    <li><a href="#ground"><span>02</span>Pick your workspace</a></li>
+    <li><a href="#ground"><span>02</span>Pick your base project</a></li>
     <li><a href="#setup"><span>03</span>Set up your machine</a></li>
     <li><a href="#connect"><span>04</span>Connect your agent</a></li>
     <li><a href="#challenge-1"><span>05</span>Challenge 1 · required</a></li>
@@ -357,16 +357,16 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
   <section class="band" id="ground" aria-labelledby="h-pick">
     <div class="band-head">
     <p class="idx">02</p>
-    <h2 id="h-pick">Pick your workspace</h2>
-    <p>Challenge 1 runs in one of our three workspaces: hdr, ffc or t-digest. Pick one. Fork it on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate. On a fresh machine, install the tools in step 03 before you run it.</p>
+    <h2 id="h-pick">Pick your base project</h2>
+    <p>Challenge 1 runs on one of three base projects: HdrHistogram_c (hdr), ffc or t-digest-c. Each has an agent workspace of ours around it: a repository with the project, its benchmarks, the correctness gate and the agent rules. Pick one. Fork its workspace on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate. On a fresh machine, install the tools in step 03 before you run it.</p>
     </div>
     <div class="band-body">
-    <div class="pick" role="group" aria-label="Workspace">
+    <div class="pick" role="group" aria-label="Base project">
       <button type="button" id="pick-hdr" data-ws="hdr">hdr</button>
       <button type="button" id="pick-ffc" data-ws="ffc">ffc</button>
       <button type="button" id="pick-tdigest" data-ws="tdigest">t-digest</button>
     </div>
-    <div class="what"><span><strong id="ws-what"></strong></span><span>Time cap: <strong id="ws-cap"></strong></span></div>
+    <div class="what"><span><strong id="ws-what"></strong></span><span>Time budget: <strong id="ws-cap"></strong> of working time, at your own pace. Nothing is timed.</span></div>
     <div class="term">
       <header><span id="ws-file">start</span><button type="button" id="copy">Copy</button></header>
       <pre id="cmd"></pre>
@@ -384,6 +384,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="band-body">
     <div class="note">
       <p><strong>On macOS or Windows?</strong> The commands below are for Ubuntu. Ask your agent to work out the equivalent for your system (packages, compiler, profiler) and check what it does. That is part of the exercise, not a detour. Write down what you had to change: it goes in your executive summary.</p>
+      <p><strong><code>perf</code> and hardware counters are Linux only.</strong> We do not expect them on macOS. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>) and skip the top-down breakdown: step 3 of challenge 1 says what to record instead. Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
     </div>
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
@@ -391,7 +392,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
 sudo apt-get install -y git build-essential clang cmake python3 curl ca-certificates zlib1g-dev
 curl -LsSf https://astral.sh/uv/install.sh | sh   <span class="c"># then open a new shell</span></pre></div>
         <p class="muted">Then run the start command for your workspace (step 02). Expect: hdr "100% tests passed, 0 tests failed out of 6"; ffc ends with <code>./out/test_int_runner</code> and exit code 0; t-digest "GATE PASSED (base)".</p></li>
-      <li><p><strong>Allow profiling, if you have root.</strong> Ubuntu ships a setting that refuses <code>perf</code>. Without root, skip this: step 3 of challenge 1 says what to record instead.</p>
+      <li><p><strong>Allow profiling, on Linux, if you have root.</strong> Ubuntu ships a setting that refuses <code>perf</code>. Without root, skip this: step 3 of challenge 1 says what to record instead.</p>
         <div class="term"><header><span>until the next boot</span></header><pre>sudo apt-get install -y linux-tools-common linux-tools-$(uname -r)
 cat /proc/sys/kernel/perf_event_paranoid          <span class="c"># 3 or 4 refuses perf</span>
 sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
@@ -504,7 +505,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     <div class="band-head">
     <p class="idx">05</p>
     <h2 id="h-c1">Challenge 1 <span class="muted">· required</span></h2>
-    <p>One of our three workspaces, one experiment taken through the whole loop, and evidence for every step. Time cap: 4 hours.</p>
+    <p>One of our three workspaces, one experiment taken through the whole loop, and evidence for every step. Time budget: about 4 hours of working time. Nothing is timed.</p>
     </div>
     <div class="band-body">
     <div class="goal"><p class="idx">The goal of challenge 1</p><p>Prove you can run our optimization loop end to end. In one of our three workspaces, take at least one experiment from idea to verdict, and back every step with a measurement.</p></div>
@@ -527,7 +528,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <li><label class="pennant"><input type="checkbox" id="flag-3"><span>3</span></label>
         <div><h3>Profile the baseline and compare it with ours</h3>
         <p>For the benchmark row you will target, collect a sampling profile and a top-down breakdown. Compare them with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. Push your profile to your private space on the profile server, and your top-down run to the shared server, labelled <code>experiment=&lt;your experiment id&gt;</code>; find our baseline runs there.</p>
-        <p>If your machine refuses hardware counters: record the command, the error and the setting, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
+        <p>If your machine refuses hardware counters, or has no <code>perf</code> at all (macOS): record the command, the error and the setting, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
         <p class="proof"><strong>Evidence:</strong> your numbers beside ours, the run id on the shared server (or the query you ran and why you could not push), and one sentence on what the profile tells you to try.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-4"><span>4</span></label>
         <div><h3>Run the population round</h3>
@@ -555,7 +556,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     <div class="band-head">
     <p class="idx">06</p>
     <h2 id="h-c2">Challenge 2 <span class="muted">· bonus</span></h2>
-    <p>The same loop, on a Redis-related project or library you choose, in a workspace you build. Time cap: 6 more hours. Do challenge 1 first.</p>
+    <p>The same loop, on a Redis-related project or library you choose, in a workspace you build. Time budget: about 6 more hours. Do challenge 1 first.</p>
     </div>
     <div class="band-body">
     <div class="goal"><p class="idx">The goal of challenge 2</p><p>Prove you can take the same loop somewhere new. Build an agent workspace for a Redis-related project or library you choose, and take at least one experiment through it, with the same evidence.</p></div>
@@ -647,7 +648,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     <div class="band-head">
     <p class="idx">07</p>
     <h2 id="h-score">How it is scored</h2>
-    <p>Seven dimensions, each 1 to 4, on challenge 1. To pass: an average of 3 or more, and nothing below 2. Challenge 2 can lift a borderline result; it cannot rescue a failed one. You have one week; the time cap is working time, on your honour.</p>
+    <p>Seven dimensions, each 1 to 4, on challenge 1. To pass: an average of 3 or more, and nothing below 2. Challenge 2 can lift a borderline result; it cannot rescue a failed one. You have one week. The time budgets say how much working time we expect, at your own pace: nothing on this page times you.</p>
     </div>
     <div class="band-body">
     <div class="wrap"><table>
@@ -731,7 +732,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     if (ws !== 'own') {
       var changed = liveWs !== ws; liveWs = ws;
       document.querySelectorAll('[data-fill="workspace"]').forEach(function (el) { el.textContent = ws; el.classList.add('filled'); });
-      if (changed && typeof livePassword !== 'undefined' && livePassword) loadLive(livePassword);
+      if (changed && typeof livePassword !== 'undefined' && livePassword) loadLive(livePassword, true);
     }
     cmd.textContent = oneLine(w.cmd);
     document.getElementById('ws-what').textContent = w.what;
@@ -938,11 +939,14 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   var livePassword = null, liveSeq = 0;
   document.getElementById('live-again').addEventListener('click', function () { if (livePassword) loadLive(livePassword); });
   function callText(c) { return c ? c.tool + ' ' + JSON.stringify(c.arguments) : ''; }
-  function loadLive(password) {
+  function loadLive(password, keep) {
     livePassword = password;
     var seq = ++liveSeq;   // a newer request makes this answer stale
-    ['live-runs-box', 'live-funnel-box', 'live-flame-box'].forEach(function (id) { document.getElementById(id).hidden = true; });
-    document.getElementById('live-checks').textContent = '';
+    // keep: what is shown stays until the new answer arrives, so the page below does not jump
+    if (!keep) {
+      ['live-runs-box', 'live-funnel-box', 'live-flame-box'].forEach(function (id) { document.getElementById(id).hidden = true; });
+      document.getElementById('live-checks').textContent = '';
+    }
     var box = document.getElementById('live'), note = document.getElementById('live-msg');
     box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
     api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password, workspace: liveWs }) }).then(function (r) {
@@ -963,16 +967,19 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       if (t.runs) {
         document.getElementById('live-runs-call').textContent = 'topdown-shared · ' + callText(t.list_call);
         document.getElementById('live-runs').textContent = t.runs; document.getElementById('live-runs-box').hidden = false;
-      }
+      } else document.getElementById('live-runs-box').hidden = true;
       if (t.funnel) {
         document.getElementById('live-funnel-call').textContent = 'topdown-shared · ' + callText(t.funnel_call);
         document.getElementById('live-funnel').textContent = t.funnel; document.getElementById('live-funnel-box').hidden = false;
-      }
+      } else document.getElementById('live-funnel-box').hidden = true;
       if (p.levels && p.levels.length && p.total) {
         flame(document.getElementById('live-flame'), p);
         document.getElementById('live-flame-cap').textContent = 'pyroscope · CPU flame graph, ' + p.selector + ', reference profiles of the last ' + p.days + ' days merged. Width is share of CPU time; hover a frame for its numbers.';
         document.getElementById('live-flame-box').hidden = false;
-      } else if (!p.error) problems.push('Profile server: no reference profile in the last ' + (p.days || 30) + ' days.');
+      } else {
+        document.getElementById('live-flame-box').hidden = true;
+        if (!p.error) problems.push('Profile server: no reference profile in the last ' + (p.days || 30) + ' days.');
+      }
       note.textContent = problems.length ? problems.join(' ') : 'This is real data, read just now from the shared top-down server and the profile server with your user and password. Nothing here is a screenshot.';
     }).catch(function (e) { if (seq !== liveSeq) return; note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; });
   }
@@ -1003,7 +1010,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       document.getElementById('shell').classList.add('authed');
       document.getElementById('rail-auth-text').textContent = 'Signed in as ' + me.user;
       document.getElementById('hero-cta').textContent = 'Signed in as ' + me.user;
-      document.getElementById('hero-auth').textContent = 'Next: pick your workspace (step 02).';
+      document.getElementById('hero-auth').textContent = 'Next: pick your base project (step 02).';
       loadLive(password);
       SUBMIT.forEach(function (c) { c.signedIn(me); });
       msg.textContent = 'Signed in as ' + me.user + '. Your login' + (me.openai_api_key || me.anthropic_api_key ? ' and your API key' + (me.openai_api_key && me.anthropic_api_key ? 's' : '') + ' are' : ' is') + ' now in every command below' + (me.openai_api_key || me.anthropic_api_key ? '' : '; no API key is attached to this login yet') + '. Valid until the end of ' + me.expires + ' (UTC).';
@@ -1014,5 +1021,4 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   });
 })();
 </script>
-</body>
-</html>
+</body></html>
