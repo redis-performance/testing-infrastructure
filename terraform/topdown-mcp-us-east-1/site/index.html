@@ -384,7 +384,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="band-body">
     <div class="note">
       <p><strong>On macOS or Windows?</strong> The commands below are for Ubuntu. Ask your agent to work out the equivalent for your system (packages, compiler, profiler) and check what it does. That is part of the exercise, not a detour. Write down what you had to change: it goes in your executive summary.</p>
-      <p><strong><code>perf</code> and our top-down breakdown are Linux only.</strong> We do not expect them on macOS or Windows. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>; on Windows, WSL 2 is the shortest way to a Linux setup) and skip the top-down breakdown: step 3 of challenge 1 says what to record instead. Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
+      <p><strong><code>perf</code> and our top-down breakdown are Linux only.</strong> We do not expect them on macOS or Windows. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>) and skip the top-down breakdown. On Windows, WSL 2 runs the build and the gate, but it usually has no hardware counters either. In both cases record which profiler you used and why nothing was pushed (step 3 of challenge 1). Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
     </div>
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
@@ -528,7 +528,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <li><label class="pennant"><input type="checkbox" id="flag-3"><span>3</span></label>
         <div><h3>Profile the baseline and compare it with ours</h3>
         <p>For the benchmark row you will target, collect a sampling profile and a top-down breakdown. Compare them with our reference in <code>docs/BASELINES.md</code> and <code>baselines/profiles/</code>. Push your profile to your private space on the profile server, and your top-down run to the shared server, labelled <code>experiment=&lt;your experiment id&gt;</code>; find our baseline runs there.</p>
-        <p>If your machine refuses hardware counters, or has no <code>perf</code> at all (macOS, Windows): record the command, the error and the setting, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
+        <p>If your machine refuses hardware counters, or has no <code>perf</code> at all (macOS, Windows): record the command, the error and the setting, or the profiler you used in its place, work from our reference, and write "not pushed" with the reason. That is accepted.</p>
         <p class="proof"><strong>Evidence:</strong> your numbers beside ours, the run id on the shared server (or the query you ran and why you could not push), and one sentence on what the profile tells you to try.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-4"><span>4</span></label>
         <div><h3>Run the population round</h3>
@@ -953,15 +953,17 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     var below = document.getElementById('ground');
     function steady(change) {
       if (!keep) { change(); return; }
-      var before = below.getBoundingClientRect().top; change(); box.style.minHeight = '';
+      // only when the panel starts above the window: otherwise the reader is looking at the panel itself
+      var before = below.getBoundingClientRect().top, above = box.getBoundingClientRect().top < 0;
+      try { change(); } finally { box.style.minHeight = ''; }
       var moved = below.getBoundingClientRect().top - before;
-      if (moved && before < window.innerHeight) window.scrollBy(0, moved);
+      if (moved && above) window.scrollBy(0, moved);
     }
     function clear() {
       ['live-runs-box', 'live-funnel-box', 'live-flame-box'].forEach(function (id) { document.getElementById(id).hidden = true; });
-      document.getElementById('live-checks').textContent = ''; document.getElementById('live-local').hidden = true;
+      document.getElementById('live-checks').textContent = '';
     }
-    if (keep && !box.hidden) box.style.minHeight = box.offsetHeight + 'px';
+    box.style.minHeight = keep && !box.hidden ? box.offsetHeight + 'px' : '';
     box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
     api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password, workspace: liveWs }) }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'no answer'); return j; });
