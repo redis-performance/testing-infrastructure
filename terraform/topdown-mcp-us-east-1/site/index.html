@@ -513,7 +513,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <div><p class="idx">What counts as done</p><p>Every step below leaves <strong>empirical evidence</strong> in your repository: the exact command, its output, and the numbers. A claim without the run behind it does not count.</p></div>
       <div><p class="idx">What a good result is</p><p>A verdict you can defend: ACCEPT, REJECT or PARK. "No effect, and here is the measurement that shows it" is a full result. A speed-up inside your noise floor is not.</p></div>
     </div>
-    <p><strong>Your experiment id:</strong> pick a short name of your own for each experiment, such as <code>EXP-ANA-01</code>, that is not already in <code>experiments/</code>. Use it for the folder, the log entry and the label on the shared server.</p>
+    <p><strong>Your experiment id:</strong> pick a short name of your own for each experiment, such as <code>EXP-ANA-01</code>, that is not already in <code>experiments/</code>. Use it for the folder, the log entry and the label on the shared server. Challenge 2 works the same way, in your own workspace; give each experiment there its own id too.</p>
     <p>The loop and its accept rule are defined in <code>AGENTS.md</code> of the workspace ("The optimization loop"); <code>docs/PARTICIPANTS.md</code> has the commands; the <code>optimize</code> skill is the coordinator's procedure for one round. Do the six steps in order. The ticks are your own checklist, kept in this browser; we grade from what you hand in.</p>
     <ol class="todo">
       <li><label class="pennant"><input type="checkbox" id="flag-1"><span>1</span></label>
@@ -573,7 +573,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
 <span class="c"># a model to borrow from:</span>
 git clone --recurse-submodules https://github.com/redis-performance/hdr-agent-workspace.git</pre></div>
     <ul>
-      <li><strong>Steps 1 to 6 of challenge 1 apply,</strong> with three differences. Step 1: there is no start command; your own build and gate commands take its place. Step 3: you compare against a baseline you collect yourself. Step 3 again: pushing to our profile server and our shared top-down server is optional.</li>
+      <li><strong>Steps 1 to 6 of challenge 1 apply,</strong> with two differences. In step 1 there is no start command: your own build and gate commands take its place. In step 3 you compare against a baseline you collect yourself, and pushing to our profile server and our shared top-down server is optional.</li>
       <li><strong>Connecting your agent:</strong> use option B in step 04.</li>
       <li><strong>A pull request is optional.</strong> You may open a draft pull request against the project you worked on, or any Redis performance-related repository. It earns no extra points, and it is public under your GitHub name, so it is your call. Outside the <code>redis-performance</code> organisation, open one only for a result that is clear of your noise floor.</li>
     </ul>
@@ -692,13 +692,13 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   var WS = {
     hdr: { what: 'HdrHistogram_c: latency histogram recording and percentile queries', cap: '4 hours', file: 'hdr-agent-workspace',
       cmd: start('hdr-agent-workspace', ['COMPILER=gcc scripts/build-bench.sh', 'ctest --test-dir HdrHistogram_c/build/gcc --output-on-failure']),
-      next: 'Builds the benchmark drivers and runs the gate (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. Then set up your machine and your agent (steps 03 and 04) and start challenge 1 (step 05).' },
+      next: 'Builds the benchmark drivers and runs the gate (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' },
     ffc: { what: 'ffc: a C float parser, measured inside a number-parsing harness', cap: '4 hours', file: 'ffc-agent-workspace',
       cmd: start('ffc-agent-workspace', ['scripts/build-bench.sh', 'make -C ffc test']),
-      next: 'Patches and verifies the harness, builds it, and runs the first gate stage (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. Then set up your machine and your agent (steps 03 and 04) and start challenge 1 (step 05).' },
+      next: 'Patches and verifies the harness, builds it, and runs the first gate stage (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' },
     tdigest: { what: 't-digest-c: quantile sketches, seven benchmark families', cap: '4 hours', file: 't-digest-agent-workspace',
       cmd: start('t-digest-agent-workspace', ['FUZZ=1 scripts/perf-gate.sh base', 'scripts/perf-build.sh base']),
-      next: 'Runs the gate on unchanged code and builds the baseline (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. Then set up your machine and your agent (steps 03 and 04) and start challenge 1 (step 05).' }
+      next: 'Runs the gate on unchanged code and builds the baseline (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' }
   };
   // The two places to hand in are built from one template. Challenge 1 uses the routes repo, summary and
   // upload/<name>; challenge 2 the same with the suffix 2.
