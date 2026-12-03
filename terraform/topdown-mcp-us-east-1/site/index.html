@@ -99,6 +99,7 @@ code { font: 0.86em var(--mono); background: var(--surface); border: 1px solid v
 .term .c { color: var(--code-dim); }
 .term [data-fill]:not(.filled) { color: var(--code-mark); border-bottom: 1px dashed var(--code-mark); }
 .term .c.filled, .term span.filled { color: var(--code-ink); border-bottom: 0; }
+.note { border-left: 3px solid var(--ink); background: var(--surface); padding: 0.9rem 1.1rem; max-width: 62rem; font-size: 0.95rem; }
 .needs-login { border: 1px dashed var(--mark); padding: 0.8rem 1rem; font-size: 0.92rem; max-width: 62rem; }
 .authed .needs-login { display: none; }
 .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
@@ -226,7 +227,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <li><a href="#handin"><span>06</span>Hand in</a></li>
     <li><a href="#scoring"><span>07</span>Scoring</a></li>
   </ol>
-  <p class="foot">Redis performance<br>agent workspace exercise</p>
+  <p class="foot">Questions, any time:<br>reply to the email that brought you here</p>
 </nav>
 <main>
   <section class="hero" id="goal">
@@ -237,6 +238,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. This is the loop it runs:</p>
     <p><strong>Prove you understand all of it.</strong> The minimum: take one of our three workspaces and add experiments to it. The bonus: also build a workspace from scratch for a Redis-related project. Five flags mark the way. We grade the method and your judgment, not the size of the speed-up: a sound "no effect, here is why" takes every flag.</p>
     <p class="cta-row"><a class="cta" href="#signin" id="hero-cta">Sign in to start</a><span class="muted" id="hero-auth">You need the user name and password we sent you.</span></p>
+    <p class="muted">Questions at any time: reply to the email that brought you here.</p>
     </div>
     <figure class="loop">
       <div class="loop-scroll"><svg viewBox="0 0 1010 590" role="img" aria-labelledby="loop-title loop-desc">
@@ -360,9 +362,12 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="band-head">
     <p class="idx">03</p>
     <h2 id="h-setup">Set up your machine</h2>
-    <p>Checked on a clean Ubuntu 24.04 machine for all three workspaces. Do the steps in order.</p>
+    <p>These steps are validated on Ubuntu 24.04 only, for all three workspaces. Do them in order.</p>
     </div>
     <div class="band-body">
+    <div class="note">
+      <p><strong>On macOS or Windows?</strong> The commands below are for Ubuntu. Ask your agent to work out the equivalent for your system (packages, compiler, profiler) and check what it does. That is part of the exercise, not a detour. Write down what you had to change: it goes in your executive summary.</p>
+    </div>
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
         <div class="term"><header><span>Ubuntu or Debian</span></header><pre>sudo apt-get update
@@ -509,6 +514,9 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     </div>
     <div class="band-body">
     <p class="needs-login"><strong>Not signed in.</strong> The highlighted parts of the commands below fill in with your own values when you <a href="#signin">sign in (step 01)</a>.</p>
+    <div class="note">
+      <p><strong>Stuck, or unsure what is expected?</strong> Ask, at any point. Reply to the email that brought you here; you have the address. Asking a good question never counts against you.</p>
+    </div>
     <div class="status" id="handin-status">
       <p class="idx">Required to finish</p>
       <ul>
@@ -521,7 +529,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <li>
         <p class="tag req">Required · 1 of 3</p>
         <h3>Your repository</h3>
-        <p>Paste the link to your fork of hdr, ffc or t-digest with your work. It must contain your experiment entry (flag 5). A private repository is fine: give us access when you send it.</p>
+        <p>Paste the link to your fork of hdr, ffc or t-digest with your work. It must contain your experiment entry (flag 5). A private repository is fine: invite the GitHub user <code>fcostaoliveira</code> to it. Add <code>fcostaoliveira</code> to every invitation you send for this exercise, including a bonus repository.</p>
         <div class="field">
           <label for="repo-url">Repository link</label>
           <input type="url" id="repo-url" placeholder="https://github.com/you/your-workspace" disabled>
@@ -532,7 +540,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
       <li>
         <p class="tag req">Required · 2 of 3</p>
         <h3 id="h-summary">Executive summary</h3>
-        <p>One page, in Markdown, that an executive could act on. Write on the left; the right side shows how it reads. Keep the five headings: what you built, what you found, how confident you are, what the agent got wrong and how you caught it, and why this target and this benchmark.</p>
+        <p>One page, in Markdown, that an executive could act on. Write on the left; the right side shows how it reads. Keep the headings: what you built, what you found, how confident you are, what the agent got wrong and how you caught it, why this target and this benchmark, and your setup. Under setup, name your machine and system; if it is not Ubuntu, say what you changed in the install and setup steps to make them work.</p>
         <div class="editor">
       <textarea id="summary-text" spellcheck="true" disabled placeholder="Sign in (step 01) to write your summary."></textarea>
           <div class="preview" id="summary-preview" aria-label="Preview"></div>
@@ -564,7 +572,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       <li>
         <p class="tag opt">Bonus</p>
         <h3>A workspace of your own</h3>
-        <p>If you also built a workspace from scratch, add its link and a short paragraph about it at the end of your executive summary, under a heading "Bonus". It can only add to your result; it never replaces the three required items.</p>
+        <p>If you also built a workspace from scratch, add its link and a short paragraph about it at the end of your executive summary, under a heading "Bonus". If it is private, invite <code>fcostaoliveira</code>. It can only add to your result; it never replaces the three required items.</p>
       </li>
       <li>
         <p class="tag opt">Optional</p>
@@ -759,7 +767,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   // The executive summary: Markdown on the left, preview on the right, saved under the login.
   // What is required to finish, and whether each part is saved on our side.
   var handin = { repo: false, summary: false, upload: false }, repoUrl = document.getElementById('repo-url'), repoSave = document.getElementById('repo-save'), repoMsg = document.getElementById('repo-msg');
-  var TEMPLATE = '# What I built\n\n\n# What I found\n\n\n# How confident I am\n\n\n# What the agent got wrong, and how I caught it\n\n\n# Why this target and this benchmark\n\n';
+  var TEMPLATE = '# What I built\n\n\n# What I found\n\n\n# How confident I am\n\n\n# What the agent got wrong, and how I caught it\n\n\n# Why this target and this benchmark\n\n\n# My setup\n\nMachine and system: \nIf not Ubuntu, what I changed in the setup steps: \n';
   function status() {
     [['st-repo', handin.repo], ['st-summary', handin.summary], ['st-upload', handin.upload]].forEach(function (x) {
       var st = document.getElementById(x[0]).querySelector('.state');
