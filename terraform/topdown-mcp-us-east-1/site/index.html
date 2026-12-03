@@ -999,7 +999,8 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       }
       note.textContent = problems.length ? problems.join(' ') : 'This is real data, read just now from the shared top-down server and the profile server with your user and password. Nothing here is a screenshot.';
       });
-    }).catch(function (e) { if (seq !== liveSeq) return; steady(function () { clear(); note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; }); });
+    }).catch(function (e) { if (seq !== liveSeq) return; steady(function () { clear(); document.getElementById('live-local').hidden = false;   // it holds the retry button
+        note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; }); });
   }
 
   document.getElementById('signin-form').addEventListener('submit', function (ev) {
