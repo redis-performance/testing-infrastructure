@@ -853,16 +853,20 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       }
     });
   }
-  var livePassword = null;
+  var livePassword = null, liveSeq = 0;
   document.getElementById('live-again').addEventListener('click', function () { if (livePassword) loadLive(livePassword); });
   function callText(c) { return c ? c.tool + ' ' + JSON.stringify(c.arguments) : ''; }
   function loadLive(password) {
     livePassword = password;
+    var seq = ++liveSeq;   // a newer request makes this answer stale
+    ['live-runs-box', 'live-funnel-box', 'live-flame-box'].forEach(function (id) { document.getElementById(id).hidden = true; });
+    document.getElementById('live-checks').textContent = '';
     var box = document.getElementById('live'), note = document.getElementById('live-msg');
     box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
     api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password, workspace: liveWs }) }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'no answer'); return j; });
     }).then(function (d) {
+      if (seq !== liveSeq) return;
       var t = d.topdown || {}, p = d.profile || {}, problems = [], list = document.getElementById('live-checks');
       list.textContent = '';
       (d.checks || []).forEach(function (c) {
@@ -888,7 +892,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
         document.getElementById('live-flame-box').hidden = false;
       } else if (!p.error) problems.push('Profile server: no reference profile in the last ' + (p.days || 30) + ' days.');
       note.textContent = problems.length ? problems.join(' ') : 'This is real data, read just now from the shared top-down server and the profile server with your user and password. Nothing here is a screenshot.';
-    }).catch(function (e) { note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; });
+    }).catch(function (e) { if (seq !== liveSeq) return; note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; });
   }
 
   document.getElementById('signin-form').addEventListener('submit', function (ev) {

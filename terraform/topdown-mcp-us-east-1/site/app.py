@@ -556,7 +556,7 @@ class Handler(BaseHTTPRequestHandler):
                     me = json.load(f)
             except OSError:
                 raise Refuse(404, 'this login has no candidate page yet')
-            record(user, 'live')
+            # Not recorded as an event: the panel reloads on every workspace switch, and the event list is capped.
             workspace = body.get('workspace') if body.get('workspace') in TENANTS else me.get('workspace', '')
             return self.send(200, live(user, password, workspace, me.get('openai_api_key', '')))
         if method == 'POST' and route == 'event':
