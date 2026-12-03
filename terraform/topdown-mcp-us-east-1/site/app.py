@@ -285,9 +285,12 @@ def topdown_live(auth, workspace):
     def tool(name, arguments, n):
         return mcp_text(call(TOPDOWN_URL, auth, {'jsonrpc': '2.0', 'id': n, 'method': 'tools/call',
                                                  'params': {'name': name, 'arguments': arguments}}, session)[1])
+    tools = json.loads(next((l[5:] for l in call(TOPDOWN_URL, auth, {'jsonrpc': '2.0', 'id': 4, 'method': 'tools/list'},
+                                                 session)[1].splitlines() if l.startswith('data:')), '{}'))
+    names = [t.get('name', '') for t in tools.get('result', {}).get('tools', [])]
     list_args = {'last_hours': 24 * 90, 'labels': {'experiment': BASELINE_EXPERIMENT, 'tenant': workspace}}
     runs = tool('list_profiling_runs', list_args, 2)
-    out = {'list_call': {'tool': 'list_profiling_runs', 'arguments': list_args}, 'runs': runs[:4000]}
+    out = {'list_call': {'tool': 'list_profiling_runs', 'arguments': list_args}, 'runs': runs[:4000], 'tools': names}
     m = re.search(r'^\s*([0-9a-f]{8}-[0-9a-f-]{27})\s*\|', runs, re.M)
     if m:
         funnel_args = {'run_id': m.group(1), 'level': 1}
@@ -324,7 +327,65 @@ def profile_live(auth, workspace):
             'total': int(graph.get('total', 0) or 0)}
 
 
-def live(user, password, workspace):
+def get(url, headers, timeout=20):
+    with NO_REDIRECT.open(urllib.request.Request(url, headers=headers), timeout=timeout) as r:
+        return r.status, r.read(2000).decode('utf-8', 'replace')
+
+
+def check(name, fn):
+    """One connection check: fn returns the detail to show, or raises."""
+    try:
+        return {'name': name, 'ok': True, 'detail': fn()}
+    except urllib.error.HTTPError as e:
+        return {'name': name, 'ok': False, 'detail': 'HTTP %d' % e.code}
+    except Refuse as e:
+        return {'name': name, 'ok': False, 'detail': str(e)}
+    except Exception as e:
+        print('ctf: check %s: %s' % (name, type(e).__name__), flush=True)
+        return {'name': name, 'ok': False, 'detail': 'could not be reached'}
+
+
+def connection_checks(user, auth, workspace, openai_key, out):
+    """Every remote thing the candidate's agent depends on, tried with the candidate's own credentials."""
+    def topdown():
+        if 'error' in out['topdown']:
+            raise Refuse(502, out['topdown']['error'])
+        return 'signed in, %d tools offered' % len(out['topdown'].get('tools', []))
+
+    def push_login():
+        # The path the workspace client asks before it pushes. 200 or 404 both mean the login was accepted.
+        try:
+            get(PYROSCOPE_URL + '/ready', {'Authorization': auth})
+        except urllib.error.HTTPError as e:
+            if e.code != 404:
+                raise
+        return 'your login may push; pushes land in your private space'
+
+    def own_space():
+        end = int(time.time() * 1000)
+        r = json.loads(call(PYROSCOPE_URL + '/querier.v1.QuerierService/LabelNames', auth,
+                            {'start': end - 86400000, 'end': end}, {'X-Scope-OrgID': user})[1])
+        return 'readable; %s' % ('it holds profiles' if r.get('names') else 'empty until you push a profile')
+
+    def reference():
+        if 'error' in out['profile']:
+            raise Refuse(502, out['profile']['error'])
+        return 'readable, %d functions in the %s profile' % (len(out['profile'].get('names', [])), workspace)
+
+    def openai():
+        if not openai_key:
+            raise Refuse(404, 'no key is attached to your login yet')
+        get('https://api.openai.com/v1/models', {'Authorization': 'Bearer ' + openai_key})
+        return 'accepted by OpenAI'
+
+    return [check('Shared top-down server (topdown-shared)', topdown),
+            check('Profile server (pyroscope): push access', push_login),
+            check('Profile server: your private space', own_space),
+            check('Profile server: our reference profiles', reference),
+            check('OpenAI API key', openai)]
+
+
+def live(user, password, workspace, openai_key=''):
     auth = 'Basic ' + base64.b64encode(('%s:%s' % (user, password)).encode()).decode()
     out = {}
     for key, fn in (('topdown', topdown_live), ('profile', profile_live)):
@@ -337,6 +398,7 @@ def live(user, password, workspace):
         except Exception as e:
             print('ctf: live %s: %s' % (key, type(e).__name__), flush=True)
             out[key] = {'error': 'the server could not be reached'}
+    out['checks'] = connection_checks(user, auth, workspace, openai_key, out)
     return out
 
 
@@ -434,11 +496,11 @@ class Handler(BaseHTTPRequestHandler):
                 raise Refuse(400, 'send your password to load the live data')
             try:
                 with open(os.path.join(ME_DIR, user + '.json')) as f:
-                    workspace = json.load(f).get('workspace', '')
+                    me = json.load(f)
             except OSError:
                 raise Refuse(404, 'this login has no candidate page yet')
             record(user, 'live')
-            return self.send(200, live(user, password, workspace))
+            return self.send(200, live(user, password, me.get('workspace', ''), me.get('openai_api_key', '')))
         if method == 'POST' and route == 'event':
             body = self.json_body()
             kind, detail = body.get('type'), body.get('detail', '')

@@ -111,6 +111,13 @@ a { color: inherit; text-underline-offset: 3px; }
 .act:disabled, .signin button:disabled { opacity: 0.45; cursor: not-allowed; }
 .actions input[type="file"] { font: 0.85rem var(--body); color: var(--ink); max-width: 100%; }
 .live { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; border-left: 3px solid var(--mark); padding-left: 1rem; }
+.checks { list-style: none; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.checks li { display: grid; grid-template-columns: 4.6rem 1fr; gap: 0.7rem; align-items: baseline; font-size: 0.93rem; }
+.checks .state { font: 600 0.7rem var(--mono); letter-spacing: 0.06em; text-align: center; padding: 0.15rem 0; border-radius: 4px; background: var(--mark); color: var(--mark-ink); }
+.checks .state.bad { background: transparent; color: var(--no); border: 1px solid var(--no); }
+.checks .what { min-width: 0; }
+.checks .what span { color: var(--muted); }
+button.quiet { font: 500 0.8rem var(--body); color: var(--ink); background: transparent; border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.7rem; cursor: pointer; }
 .flame { margin: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
 .flame figcaption { color: var(--muted); font-size: 0.9rem; }
 .flame-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0.5rem; }
@@ -231,8 +238,10 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
       <p class="muted" id="signin-msg" aria-live="polite">Your API key, user name and password are then filled into every command on this page, ready to copy. They stay in this tab and are gone when you close it.</p>
     </form>
     <div class="live" id="live" hidden>
-      <h3>Live from our servers, fetched with your login</h3>
+      <h3>Connection check and live data, with your login</h3>
       <p class="muted" id="live-msg" aria-live="polite">Loading…</p>
+      <ul class="checks" id="live-checks"></ul>
+      <p class="muted" id="live-local" hidden>These checks run from our side with your login. The two servers that run on your machine (<code>cpu-perf</code> and <code>topdown</code>) are checked there: <code>scripts/mcp-serve.sh check</code> in your clone. <button type="button" class="quiet" id="live-again">Check again</button></p>
       <div class="term" id="live-runs-box" hidden><header><span id="live-runs-call"></span></header><pre id="live-runs"></pre></div>
       <div class="term" id="live-funnel-box" hidden><header><span id="live-funnel-call"></span></header><pre id="live-funnel"></pre></div>
       <figure class="flame" id="live-flame-box" hidden>
@@ -632,14 +641,25 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       }
     });
   }
+  var livePassword = null;
+  document.getElementById('live-again').addEventListener('click', function () { if (livePassword) loadLive(livePassword); });
   function callText(c) { return c ? c.tool + ' ' + JSON.stringify(c.arguments) : ''; }
   function loadLive(password) {
+    livePassword = password;
     var box = document.getElementById('live'), note = document.getElementById('live-msg');
     box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
     api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password }) }).then(function (r) {
       return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'no answer'); return j; });
     }).then(function (d) {
-      var t = d.topdown || {}, p = d.profile || {}, problems = [];
+      var t = d.topdown || {}, p = d.profile || {}, problems = [], list = document.getElementById('live-checks');
+      list.textContent = '';
+      (d.checks || []).forEach(function (c) {
+        var li = document.createElement('li'), st = document.createElement('span'), what = document.createElement('span'), detail = document.createElement('span');
+        st.className = 'state' + (c.ok ? '' : ' bad'); st.textContent = c.ok ? 'OK' : 'FAILED';
+        what.className = 'what'; what.textContent = c.name + ' '; detail.textContent = '· ' + c.detail; what.appendChild(detail);
+        li.appendChild(st); li.appendChild(what); list.appendChild(li);
+      });
+      document.getElementById('live-local').hidden = false;
       if (t.error) problems.push('Top-down server: ' + t.error + '.');
       if (p.error) problems.push('Profile server: ' + p.error + '.');
       if (t.runs) {
