@@ -102,6 +102,29 @@ variable "extra_tenants" {
   }
 }
 
+# Exercise candidates ("Conquer the Flag", see topdown-mcp-us-east-1): the same login as on that server.
+# A candidate c-<id> pushes to and reads a private tenant named c-<id>, and may read (not write) the
+# reference tenants. A manager (admin-1/2) reads any tenant. Neither is limited to read_allowed_cidrs.
+variable "candidate_users_parameter" {
+  description = "SSM parameter with the candidates' htpasswd lines (c-<id>:$6$...), kept by the topdown-mcp server; empty for none"
+  default     = "/topdown-mcp-us-east-1/shared/candidate-users"
+}
+
+variable "manager_users_parameter" {
+  description = "SSM parameter with the managers' htpasswd lines (admin-1/2); empty for none"
+  default     = "/topdown-mcp-us-east-1/htpasswd/admin"
+}
+
+variable "reference_tenants" {
+  description = "Tenants a candidate may read when the request names one: the agent workspaces' reference profiles"
+  type        = list(string)
+  default     = ["hdr", "ffc", "tdigest"]
+  validation {
+    condition     = alltrue([for t in var.reference_tenants : can(regex("^[a-z][a-z0-9]{1,15}$", t)) && t != "ultra"])
+    error_message = "reference_tenants must be short lowercase names (letters, digits), and not ultra."
+  }
+}
+
 variable "alarm_email" {
   description = "Email subscribed to the alarm topic; empty for none"
   default     = ""

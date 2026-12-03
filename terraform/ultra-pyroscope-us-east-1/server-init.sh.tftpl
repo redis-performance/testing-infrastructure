@@ -14,6 +14,10 @@ SSM_PREFIX="${ssm_prefix}"
 VOLUME_ID="${metastore_volume}"
 # Tenants besides "ultra", each with its own users (<tenant>-push-1/2, <tenant>-read-1/2).
 EXTRA_TENANTS="${join(" ", extra_tenants)}"
+# Exercise candidates (users c-<id>, each with a private tenant of the same name) and their managers
+# (admin-1/2): htpasswd lines kept by the topdown-mcp server in two SSM parameters. Empty: none.
+CANDIDATE_USERS_PARAMETER="${candidate_users_parameter}"
+MANAGER_USERS_PARAMETER="${manager_users_parameter}"
 
 # Settings for the helper scripts below (quoted heredocs: they read these at run time).
 cat > /etc/default/ultra-pyroscope <<ENV
@@ -22,6 +26,8 @@ BUCKET=$BUCKET
 HOST_NAME=$HOST_NAME
 SSM_PREFIX=$SSM_PREFIX
 EXTRA_TENANTS="$EXTRA_TENANTS"
+CANDIDATE_USERS_PARAMETER="$CANDIDATE_USERS_PARAMETER"
+MANAGER_USERS_PARAMETER="$MANAGER_USERS_PARAMETER"
 ENV
 
 export DEBIAN_FRONTEND=noninteractive
@@ -211,6 +217,8 @@ cat > /usr/local/sbin/pyroscope-credentials <<'SCRIPT'
 #!/bin/bash
 # The htpasswd lines come from SSM SecureString parameters, written out of band: htpasswd/<role> for the
 # ultra tenant's <role>-1/<role>-2, and htpasswd/<tenant>-<role> for each extra tenant's <tenant>-<role>-1/2.
+# Exercise candidates (c-<id>) come from one parameter and go into both files; their managers (admin-1/2)
+# come from another and go into the read file only.
 # Only SHA-512 crypt lines for each parameter's own users are accepted. A missing parameter contributes no
 # users (every ultra parameter missing: every request fails authentication, closed; deleting a parameter
 # revokes its users); any other SSM error or a rejected parameter keeps the role's current file.
@@ -231,6 +239,25 @@ for role in push read; do
     fi
     if [ -n "$v" ] && printf '%s\n' "$v" | grep -qvE "^$p-[12]:\\\$6\\\$[./A-Za-z0-9]{1,16}\\\$[./A-Za-z0-9]{86}\$"; then
       echo "pyroscope-credentials: $p: rejected (only $p-1/$p-2 with SHA-512 crypt hashes), keeping the current $role file"
+      keep=1; break
+    fi
+    new="$new$v"$'\n'
+  done
+  # Candidates and managers: full parameter names, each with its own user-name rule.
+  for spec in "$CANDIDATE_USERS_PARAMETER|c-[a-z][a-z0-9]{2,15}|push read" "$MANAGER_USERS_PARAMETER|admin-[12]|read"; do
+    [ "$keep" = 1 ] && break
+    name=$(printf '%s' "$spec" | cut -d'|' -f1); users=$(printf '%s' "$spec" | cut -d'|' -f2); roles=$(printf '%s' "$spec" | cut -d'|' -f3)
+    [ -n "$name" ] || continue
+    case " $roles " in *" $role "*) ;; *) continue ;; esac
+    if ! v=$(aws ssm get-parameter --region "$REGION" --with-decryption --name "$name" \
+      --query Parameter.Value --output text 2>/tmp/pyroscope-credentials.err); then
+      if grep -q ParameterNotFound /tmp/pyroscope-credentials.err; then v=""; else
+        echo "pyroscope-credentials: $name: SSM error, keeping the current $role file: $(head -c 300 /tmp/pyroscope-credentials.err)"
+        keep=1; break
+      fi
+    fi
+    if [ -n "$v" ] && printf '%s\n' "$v" | grep -qvE "^$users:\\\$6\\\$[./A-Za-z0-9]{1,16}\\\$[./A-Za-z0-9]{86}\$"; then
+      echo "pyroscope-credentials: $name: rejected (unexpected user names or hashes), keeping the current $role file"
       keep=1; break
     fi
     new="$new$v"$'\n'
@@ -259,10 +286,6 @@ server {
 }
 NGX
 
-READ_ALLOW=""
-%{ for cidr in read_allowed_cidrs ~}
-READ_ALLOW="$READ_ALLOW        allow ${cidr};"$'\n'
-%{ endfor ~}
 cat > /etc/nginx/ultra/pyroscope-443.conf <<NGX
 # Credential -> tenant. An unknown user maps to "" and the header is dropped: Pyroscope rejects (closed).
 map \$remote_user \$pyro_tenant {
@@ -277,6 +300,41 @@ map \$remote_user \$pyro_tenant {
     ${t}-read-1  ${t};
     ${t}-read-2  ${t};
 %{ endfor ~}
+    # An exercise candidate: a private tenant named after the user.
+    "~^c-[a-z][a-z0-9]{2,15}\$"  \$remote_user;
+}
+# Reads. The Grafana users read their own tenant, only from the allowed sources. A candidate reads their
+# private tenant, or one of the reference tenants when the request names it; a manager reads the tenant
+# the request names. Both from any address. The user name is only the claimed one in these maps:
+# auth_basic still checks the password.
+geo \$read_source_ok {
+    default 0;
+%{ for cidr in read_allowed_cidrs ~}
+    ${cidr} 1;
+%{ endfor ~}
+}
+map \$remote_user \$pyro_kind {
+    default  "";
+    "~^c-[a-z][a-z0-9]{2,15}\$"  candidate;
+    admin-1  manager;
+    admin-2  manager;
+}
+map "\$read_source_ok:\$pyro_kind" \$read_ok {
+    default        0;
+    "~^1:"         1;
+    "0:candidate"  1;
+    "0:manager"    1;
+}
+map "\$pyro_kind:\$http_x_scope_orgid" \$pyro_read_choice {
+    default "";
+%{ for t in reference_tenants ~}
+    "candidate:${t}"  ${t};
+%{ endfor ~}
+    "~^manager:(?<named>[a-z][a-z0-9-]{1,31})\$"  \$named;
+}
+map \$pyro_read_choice \$pyro_read_tenant {
+    ""       \$pyro_tenant;
+    default  \$pyro_read_choice;
 }
 # Limits key on the client IP: \$remote_user isn't verified before auth_basic runs.
 limit_req_zone  \$binary_remote_addr zone=push_ip:10m rate=20r/s;
@@ -320,9 +378,23 @@ server {
         proxy_pass http://pyroscope;
     }
 
-    # Read: the Grafana datasource. Read credentials only, and only from the allowed sources.
+    # Readiness, for clients that check before they push (the agent workspaces' scripts do). Push users only.
+    location = /ready {
+        limit_except GET { deny all; }
+        auth_basic           "pyroscope-push";
+        auth_basic_user_file /etc/nginx/htpasswd/push;
+        limit_req zone=push_ip burst=100 nodelay;
+        proxy_pass http://pyroscope;
+    }
+
+    # Read: the Grafana datasource (read credentials, only from the allowed sources), candidates and
+    # managers (from anywhere; see the maps above for the tenant).
     location ~ ^/(querier\.v1\.QuerierService/[A-Za-z]+|settings\.v1\.SettingsService/Get|capabilities\.v1\.FeatureFlagsService/[A-Za-z]+)\$ {
-$READ_ALLOW        deny all;
+        if (\$read_ok = 0) { return 403; }
+        proxy_set_header Connection    "";
+        proxy_set_header Host          \$host;
+        proxy_set_header X-Scope-OrgID \$pyro_read_tenant;
+        proxy_set_header Authorization "";
         auth_basic           "pyroscope-read";
         auth_basic_user_file /etc/nginx/htpasswd/read;
         limit_req  zone=read_ip burst=100 nodelay;

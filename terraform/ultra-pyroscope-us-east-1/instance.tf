@@ -33,20 +33,23 @@ resource "aws_instance" "server" {
   # The bootstrap is idempotent and keeps no state on the root disk that matters (the metastore and the
   # certificates are on the metastore volume), so a changed bootstrap replaces the instance.
   user_data_base64 = base64gzip(templatefile("${path.module}/server-init.sh.tftpl", {
-    region             = var.region
-    bucket             = aws_s3_bucket.profiles.id
-    image              = var.pyroscope_image
-    hostname           = var.hostname
-    acme_email         = var.acme_email
-    nginx_channel      = var.nginx_channel
-    retention_period   = var.retention_period
-    metastore_volume   = aws_ebs_volume.metastore.id
-    ssm_prefix         = "/${local.name}"
-    read_allowed_cidrs = var.read_allowed_cidrs
-    extra_tenants      = var.extra_tenants
-    log_group_pyro     = aws_cloudwatch_log_group.pyroscope.name
-    log_group_nginx    = aws_cloudwatch_log_group.nginx.name
-    log_group_system   = aws_cloudwatch_log_group.system.name
+    region                    = var.region
+    bucket                    = aws_s3_bucket.profiles.id
+    image                     = var.pyroscope_image
+    hostname                  = var.hostname
+    acme_email                = var.acme_email
+    nginx_channel             = var.nginx_channel
+    retention_period          = var.retention_period
+    metastore_volume          = aws_ebs_volume.metastore.id
+    ssm_prefix                = "/${local.name}"
+    read_allowed_cidrs        = var.read_allowed_cidrs
+    extra_tenants             = var.extra_tenants
+    reference_tenants         = var.reference_tenants
+    candidate_users_parameter = var.candidate_users_parameter
+    manager_users_parameter   = var.manager_users_parameter
+    log_group_pyro            = aws_cloudwatch_log_group.pyroscope.name
+    log_group_nginx           = aws_cloudwatch_log_group.nginx.name
+    log_group_system          = aws_cloudwatch_log_group.system.name
   }))
   user_data_replace_on_change = true
 

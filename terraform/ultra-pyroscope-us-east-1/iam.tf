@@ -1,3 +1,12 @@
+locals {
+  parameter_arn = "arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter"
+  # This server's own parameters, and the two with the exercise candidates' and managers' htpasswd lines.
+  readable_parameters = concat(
+    ["${local.parameter_arn}/${local.name}/*"],
+    [for p in [var.candidate_users_parameter, var.manager_users_parameter] : "${local.parameter_arn}${p}" if p != ""],
+  )
+}
+
 data "aws_iam_policy_document" "ec2_assume" {
   statement {
     actions = ["sts:AssumeRole"]
@@ -28,7 +37,7 @@ data "aws_iam_policy_document" "server" {
   }
   statement {
     actions   = ["ssm:GetParameter", "ssm:GetParametersByPath"]
-    resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/*"]
+    resources = local.readable_parameters
   }
   statement {
     actions = ["logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"]
@@ -52,11 +61,11 @@ data "aws_iam_policy_document" "server" {
     }
   }
   # AmazonSSMManagedInstanceCore (Session Manager) allows ssm:GetParameter(s) on every parameter in the
-  # account; this box reads only its own.
+  # account; this box reads only its own, and the exercise users kept by the topdown-mcp server.
   statement {
     effect        = "Deny"
     actions       = ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath", "ssm:GetParameterHistory"]
-    not_resources = ["arn:aws:ssm:${var.region}:${data.aws_caller_identity.current.account_id}:parameter/${local.name}/*"]
+    not_resources = local.readable_parameters
   }
 }
 
