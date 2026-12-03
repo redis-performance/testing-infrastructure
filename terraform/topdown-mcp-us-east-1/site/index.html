@@ -110,6 +110,17 @@ a { color: inherit; text-underline-offset: 3px; }
 .act { font: 600 0.9rem var(--body); color: var(--mark-ink); background: var(--mark); border: 0; border-radius: 999px; padding: 0.6rem 1.1rem; cursor: pointer; }
 .act:disabled, .signin button:disabled { opacity: 0.45; cursor: not-allowed; }
 .actions input[type="file"] { font: 0.85rem var(--body); color: var(--ink); max-width: 100%; }
+.live { display: flex; flex-direction: column; gap: 0.9rem; min-width: 0; border-left: 3px solid var(--mark); padding-left: 1rem; }
+.flame { margin: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.flame figcaption { color: var(--muted); font-size: 0.9rem; }
+.flame-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0.5rem; }
+.flame svg { display: block; width: 100%; min-width: 36rem; height: auto; font-family: var(--mono); }
+.flame rect { stroke: var(--surface); stroke-width: 1; }
+.flame .f0 { fill: var(--mark); }
+.flame .f1 { fill: color-mix(in srgb, var(--mark) 62%, var(--surface)); }
+.flame .f2 { fill: color-mix(in srgb, var(--mark) 36%, var(--surface)); }
+.flame text { fill: var(--mark-ink); font-size: 10px; pointer-events: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .flame .f1 text, :root:not([data-theme="light"]) .flame .f2 text { fill: var(--ink); } }
 .cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 1.5rem 2.5rem; }
 .cols > div { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
 .wrap { overflow-x: auto; }
@@ -219,6 +230,19 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
       <button type="submit" id="signin">Sign in</button>
       <p class="muted" id="signin-msg" aria-live="polite">Your API key, user name and password are then filled into every command on this page, ready to copy. They stay in this tab and are gone when you close it.</p>
     </form>
+    <div class="live" id="live" hidden>
+      <h3>Live from our servers, fetched with your login</h3>
+      <p class="muted" id="live-msg" aria-live="polite">Loading…</p>
+      <div class="term" id="live-runs-box" hidden><header><span id="live-runs-call"></span></header><pre id="live-runs"></pre></div>
+      <div class="term" id="live-funnel-box" hidden><header><span id="live-funnel-call"></span></header><pre id="live-funnel"></pre></div>
+      <figure class="flame" id="live-flame-box" hidden>
+        <figcaption id="live-flame-cap"></figcaption>
+        <div class="flame-scroll"><svg id="live-flame" role="img" aria-label="CPU flame graph of the reference profile"></svg></div>
+      </figure>
+      <p><strong>Your agent can get all of this, and more, by itself.</strong> Once it is connected (below), ask it in plain words. Try:</p>
+      <div class="term"><header><span>ask your agent</span></header><pre>List the baseline top-down runs for <span data-fill="workspace">my workspace</span> on the shared server, and show the level 1 funnel of each benchmark row.</pre></div>
+      <div class="term"><header><span>ask your agent</span></header><pre>Show me a CPU flame graph of the <span data-fill="workspace">workspace</span> reference profile, and name the three functions with the most self time.</pre></div>
+    </div>
     <div class="cols">
       <div>
         <h3>Behind your login</h3>
@@ -579,6 +603,62 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     })();
   });
 
+  // Live data, fetched by our API from the two servers with this candidate's own user and password.
+  function flame(svg, graph) {
+    var NS = 'http://www.w3.org/2000/svg', W = 1000, ROW = 17, total = graph.total || 1;
+    while (svg.firstChild) svg.removeChild(svg.firstChild);
+    svg.setAttribute('viewBox', '0 0 ' + W + ' ' + (graph.levels.length * ROW));
+    graph.levels.forEach(function (values, depth) {
+      var cursor = 0;
+      for (var j = 0; j + 3 < values.length; j += 4) {
+        cursor += values[j];
+        var width = values[j + 1], self = values[j + 2], name = graph.names[values[j + 3]] || '?', x = cursor / total * W, w = width / total * W;
+        cursor += width;
+        if (w < 1.5) continue;
+        var g = document.createElementNS(NS, 'g'), r = document.createElementNS(NS, 'rect'), t = document.createElementNS(NS, 'title'), h = 0;
+        for (var k = 0; k < name.length; k++) h = (h * 31 + name.charCodeAt(k)) % 3;
+        g.setAttribute('class', 'f' + h);
+        r.setAttribute('x', x.toFixed(1)); r.setAttribute('y', depth * ROW); r.setAttribute('width', w.toFixed(1)); r.setAttribute('height', ROW);
+        t.textContent = name + ': ' + (100 * width / total).toFixed(1) + '% total, ' + (100 * self / total).toFixed(1) + '% self';
+        g.appendChild(r); g.appendChild(t);
+        var room = Math.floor((w - 6) / 6.1);
+        if (room >= 3) {
+          var label = document.createElementNS(NS, 'text');
+          label.setAttribute('x', (x + 3).toFixed(1)); label.setAttribute('y', depth * ROW + 12);
+          label.textContent = name.length > room ? name.slice(0, room - 1) + '…' : name;
+          g.appendChild(label);
+        }
+        svg.appendChild(g);
+      }
+    });
+  }
+  function callText(c) { return c ? c.tool + ' ' + JSON.stringify(c.arguments) : ''; }
+  function loadLive(password) {
+    var box = document.getElementById('live'), note = document.getElementById('live-msg');
+    box.hidden = false; note.textContent = 'Asking the top-down server and the profile server, as you…';
+    api('live', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: password }) }).then(function (r) {
+      return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || 'no answer'); return j; });
+    }).then(function (d) {
+      var t = d.topdown || {}, p = d.profile || {}, problems = [];
+      if (t.error) problems.push('Top-down server: ' + t.error + '.');
+      if (p.error) problems.push('Profile server: ' + p.error + '.');
+      if (t.runs) {
+        document.getElementById('live-runs-call').textContent = 'topdown-shared · ' + callText(t.list_call);
+        document.getElementById('live-runs').textContent = t.runs; document.getElementById('live-runs-box').hidden = false;
+      }
+      if (t.funnel) {
+        document.getElementById('live-funnel-call').textContent = 'topdown-shared · ' + callText(t.funnel_call);
+        document.getElementById('live-funnel').textContent = t.funnel; document.getElementById('live-funnel-box').hidden = false;
+      }
+      if (p.levels && p.levels.length && p.total) {
+        flame(document.getElementById('live-flame'), p);
+        document.getElementById('live-flame-cap').textContent = 'pyroscope · CPU flame graph, ' + p.selector + ', reference profiles of the last ' + p.days + ' days merged. Width is share of CPU time; hover a frame for its numbers.';
+        document.getElementById('live-flame-box').hidden = false;
+      } else if (!p.error) problems.push('Profile server: no reference profile in the last ' + (p.days || 30) + ' days.');
+      note.textContent = problems.length ? problems.join(' ') : 'This is real data, read just now from the shared top-down server and the profile server with your user and password. Nothing here is a screenshot.';
+    }).catch(function (e) { note.textContent = 'The live data could not be loaded: ' + (e.message || 'the server did not answer') + '.'; });
+  }
+
   document.getElementById('signin-form').addEventListener('submit', function (ev) {
     ev.preventDefault();
     var user = document.getElementById('signin-user').value.trim(), password = document.getElementById('signin-password').value;
@@ -605,6 +685,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       var ws = { hdr: 'hdr', ffc: 'ffc', tdigest: 'tdigest' }[me.workspace];
       if (ws) show(ws);
       [sumText, sumSave, upFiles, upGo].forEach(function (el) { el.disabled = false; });
+      loadLive(password);
       if (!sumDirty) { sumText.value = me.summary || ''; preview(); }
       sumText.placeholder = '# What I built\n\n# What I found\n\n# How confident I am';
       showUploads(me.uploads);

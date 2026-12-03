@@ -23,6 +23,9 @@ import secrets
 import subprocess
 import threading
 import time
+import urllib.error
+import urllib.request
+import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import boto3
@@ -38,6 +41,12 @@ ME_DIR = os.environ.get('CTF_ME_DIR', '/var/www/ctf/me')
 STATE_DIR = os.environ.get('CTF_STATE_DIR', '/var/lib/ctf')
 PORT = int(os.environ.get('CTF_PORT', '8001'))
 BASE = '/conquer-the-flag/api/'
+# The two servers a candidate's agent talks to. The live panel calls them with the candidate's own login.
+TOPDOWN_URL = os.environ.get('CTF_TOPDOWN_URL') or 'https://%s/mcp' % os.environ.get('HOST_NAME', 'localhost')
+PYROSCOPE_URL = os.environ.get('CTF_PYROSCOPE_URL', 'https://pyroscope.cto.redislabs.com')
+BASELINE_EXPERIMENT = os.environ.get('CTF_BASELINE_EXPERIMENT', 'baseline-2026-12-02')
+SERVICES = {'hdr': 'hdr-bench', 'ffc': 'ffc-bench', 'tdigest': 'tdigest-bench'}
+PROFILE_TYPE = 'process_cpu:cpu:nanoseconds:cpu:nanoseconds'
 
 MAX_JSON = 16 * 1024
 MAX_SUMMARY = 200 * 1024
@@ -234,6 +243,103 @@ def list_candidates():
     return rows
 
 
+# ---------------------------------------------------------------- live data, with the candidate's login
+
+def call(url, auth, body, headers=None, timeout=25):
+    """POST JSON as the candidate; returns (response headers, body text). Never follows a redirect."""
+    h = {'Authorization': auth, 'Content-Type': 'application/json'}
+    h.update(headers or {})
+    req = urllib.request.Request(url, data=json.dumps(body).encode(), headers=h, method='POST')
+    with NO_REDIRECT.open(req, timeout=timeout) as r:
+        return r.headers, r.read().decode('utf-8', 'replace')
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+NO_REDIRECT = urllib.request.build_opener(_NoRedirect)
+
+
+def mcp_text(body):
+    """The text of a tool result from a streamable-HTTP answer (one SSE message, or plain JSON)."""
+    for line in body.splitlines():
+        if line.startswith('data:'):
+            body = line[5:].strip()
+            break
+    result = json.loads(body).get('result', {})
+    return '\n'.join(c.get('text', '') for c in result.get('content', []) if c.get('type') == 'text')
+
+
+def topdown_live(auth, workspace):
+    """What an agent gets from the shared top-down server: the baseline runs, and one run's funnel."""
+    accept = {'Accept': 'application/json, text/event-stream'}
+    headers, _ = call(TOPDOWN_URL, auth, {'jsonrpc': '2.0', 'id': 1, 'method': 'initialize', 'params': {
+        'protocolVersion': '2025-03-26', 'capabilities': {}, 'clientInfo': {'name': 'conquer-the-flag', 'version': '1'}}}, accept)
+    session = dict(accept)
+    if headers.get('Mcp-Session-Id'):
+        session['Mcp-Session-Id'] = headers['Mcp-Session-Id']
+    call(TOPDOWN_URL, auth, {'jsonrpc': '2.0', 'method': 'notifications/initialized'}, session)
+
+    def tool(name, arguments, n):
+        return mcp_text(call(TOPDOWN_URL, auth, {'jsonrpc': '2.0', 'id': n, 'method': 'tools/call',
+                                                 'params': {'name': name, 'arguments': arguments}}, session)[1])
+    list_args = {'last_hours': 24 * 90, 'labels': {'experiment': BASELINE_EXPERIMENT, 'tenant': workspace}}
+    runs = tool('list_profiling_runs', list_args, 2)
+    out = {'list_call': {'tool': 'list_profiling_runs', 'arguments': list_args}, 'runs': runs[:4000]}
+    m = re.search(r'^\s*([0-9a-f]{8}-[0-9a-f-]{27})\s*\|', runs, re.M)
+    if m:
+        funnel_args = {'run_id': m.group(1), 'level': 1}
+        out['funnel_call'] = {'tool': 'get_funnel', 'arguments': funnel_args}
+        out['funnel'] = tool('get_funnel', funnel_args, 3)[:4000]
+    try:
+        req = urllib.request.Request(TOPDOWN_URL, headers=dict(session, Authorization=auth), method='DELETE')
+        NO_REDIRECT.open(req, timeout=10).close()
+    except Exception:
+        pass
+    return out
+
+
+def profile_live(auth, workspace):
+    """The reference CPU profile of the candidate's workspace, as a flame graph, from the profile server."""
+    service = SERVICES.get(workspace)
+    if not service:
+        raise Refuse(400, 'no reference profile for this workspace')
+    end = int(time.time() * 1000)
+    url = PYROSCOPE_URL + '/querier.v1.QuerierService/SelectMergeStacktraces'
+    selector = '{service_name="%s"}' % service
+    for days in (30, 7, 1):
+        body = {'profileTypeID': PROFILE_TYPE, 'labelSelector': selector, 'start': end - days * 86400000, 'end': end,
+                'maxNodes': 512}
+        try:
+            data = json.loads(call(url, auth, body, {'X-Scope-OrgID': workspace}, timeout=40)[1])
+            break
+        except urllib.error.HTTPError as e:
+            if days == 1 or 'max_query_length' not in e.read().decode('utf-8', 'replace'):
+                raise
+    graph = data.get('flamegraph') or {}
+    levels = [[int(v) for v in level.get('values', [])] for level in graph.get('levels', [])][:60]
+    return {'tenant': workspace, 'selector': selector, 'days': days, 'names': graph.get('names', []), 'levels': levels,
+            'total': int(graph.get('total', 0) or 0)}
+
+
+def live(user, password, workspace):
+    auth = 'Basic ' + base64.b64encode(('%s:%s' % (user, password)).encode()).decode()
+    out = {}
+    for key, fn in (('topdown', topdown_live), ('profile', profile_live)):
+        try:
+            out[key] = fn(auth, workspace)
+        except Refuse as e:
+            out[key] = {'error': str(e)}
+        except urllib.error.HTTPError as e:
+            out[key] = {'error': 'the server answered HTTP %d to your login' % e.code}
+        except Exception as e:
+            print('ctf: live %s: %s' % (key, type(e).__name__), flush=True)
+            out[key] = {'error': 'the server could not be reached'}
+    return out
+
+
 # ---------------------------------------------------------------- HTTP
 
 class Handler(BaseHTTPRequestHandler):
@@ -320,6 +426,19 @@ class Handler(BaseHTTPRequestHandler):
             me['summary'] = summary.decode() if summary else ''
             me['uploads'] = uploads_of(user)
             return self.send(200, me)
+        if method == 'POST' and route == 'live':
+            # The candidate's own password, sent again in the body: this service never sees the one nginx
+            # checked. It is used for these two calls and kept nowhere.
+            password = self.json_body().get('password')
+            if not isinstance(password, str) or not 1 <= len(password) <= 200:
+                raise Refuse(400, 'send your password to load the live data')
+            try:
+                with open(os.path.join(ME_DIR, user + '.json')) as f:
+                    workspace = json.load(f).get('workspace', '')
+            except OSError:
+                raise Refuse(404, 'this login has no candidate page yet')
+            record(user, 'live')
+            return self.send(200, live(user, password, workspace))
         if method == 'POST' and route == 'event':
             body = self.json_body()
             kind, detail = body.get('type'), body.get('detail', '')
