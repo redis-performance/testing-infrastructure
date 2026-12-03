@@ -75,7 +75,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
   <section id="board" hidden>
     <div class="wrap"><table>
-      <thead><tr><th>Candidate</th><th>Email</th><th>Expires</th><th>Keys</th><th>Spend</th><th>First sign-in</th><th>Last sign-in</th><th>Sign-ins</th><th>Copied</th><th>Repo</th><th>Summary</th><th>Uploads</th><th></th></tr></thead>
+      <thead><tr><th>Candidate</th><th>Email</th><th>Expires</th><th>Keys</th><th>Spend</th><th>First sign-in</th><th>Last sign-in</th><th>Sign-ins</th><th>Copied</th><th title="Challenge 1, required">C1 repo</th><th>C1 summary</th><th>C1 uploads</th><th title="Challenge 2, bonus">C2 repo</th><th>C2 summary</th><th>C2 uploads</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <p class="muted" id="board-msg" aria-live="polite"></p>
@@ -169,9 +169,12 @@ a { color: inherit; text-underline-offset: 3px; }
       cell(tr, when(c.first_login) || 'never', c.first_login ? '' : 'never');
       cell(tr, when(c.last_login) || 'never', c.last_login ? '' : 'never');
       cell(tr, String(c.logins)); cell(tr, String(c.copies));
-      var rc = cell(tr, c.repo ? '' : '—'); if (c.repo && /^https:\/\//.test(c.repo)) { var ra = document.createElement('a'); ra.href = c.repo; ra.textContent = 'open'; ra.rel = 'noopener noreferrer'; ra.target = '_blank'; ra.title = c.repo; rc.appendChild(ra); }
-      cell(tr, c.summary_bytes ? (c.summary_bytes / 1024).toFixed(1) + ' KB' : '—');
-      cell(tr, c.uploads.length ? String(c.uploads.length) : '—');
+      ['', '2'].forEach(function (slot) {
+        var repo = c['repo' + slot], bytes = c['summary' + slot + '_bytes'], ups = c['uploads' + slot] || [];
+        var rc = cell(tr, repo ? '' : '—'); if (repo && /^https:\/\//.test(repo)) { var ra = document.createElement('a'); ra.href = repo; ra.textContent = 'open'; ra.rel = 'noopener noreferrer'; ra.target = '_blank'; ra.title = repo; rc.appendChild(ra); }
+        cell(tr, bytes ? (bytes / 1024).toFixed(1) + ' KB' : '—');
+        cell(tr, ups.length ? String(ups.length) : '—');
+      });
       var acts = cell(tr, '', 'acts');
       acts.appendChild(button('Details', 'quiet', function () { detail(c); }));
       acts.appendChild(button('Edit', 'quiet', function () { edit(c); }));
@@ -185,7 +188,7 @@ a { color: inherit; text-underline-offset: 3px; }
       }));
       rows.appendChild(tr);
     });
-    if (!data.candidates.length) { var tr = document.createElement('tr'); cell(tr, 'No candidates yet. Add one below.').colSpan = 13; rows.appendChild(tr); }
+    if (!data.candidates.length) { var tr = document.createElement('tr'); cell(tr, 'No candidates yet. Add one below.').colSpan = 16; rows.appendChild(tr); }
   }
   function fail(e) { $('board-msg').textContent = e.message || 'The server did not answer.'; }
   function load() { return api('admin/candidates').then(function (d) { data = d; render(); if (d.spend_note) $('board-msg').textContent = d.spend_note; }); }
@@ -198,16 +201,19 @@ a { color: inherit; text-underline-offset: 3px; }
     var b = col('Activity, newest first'); ul = document.createElement('ul');
     c.events.slice().reverse().forEach(function (e) { var li = document.createElement('li'); li.textContent = when(e.t) + '  ' + e.type + (e.detail ? ': ' + e.detail : ''); ul.appendChild(li); });
     if (!c.events.length) { var li = document.createElement('li'); li.textContent = 'Nothing yet.'; ul.appendChild(li); } b.appendChild(ul);
-    var u = col('Uploads'); ul = document.createElement('ul');
-    c.uploads.forEach(function (f) {
-      var li = document.createElement('li'), link = button(f.name, 'quiet', function () {
-        api('admin/upload/' + c.id + '/' + f.name).then(function (r) { var x = document.createElement('a'); x.href = r.url; x.textContent = 'Download ' + f.name + ' (link valid 5 minutes)'; x.rel = 'noopener'; li.textContent = ''; li.appendChild(x); }).catch(fail);
+    [['', 'Challenge 1'], ['2', 'Challenge 2 (bonus)']].forEach(function (x) {
+      var slot = x[0], ups = c['uploads' + slot] || [], bytes = c['summary' + slot + '_bytes'];
+      var u = col(x[1] + ': uploads'), ul = document.createElement('ul');
+      ups.forEach(function (f) {
+        var li = document.createElement('li'), link = button(f.name, 'quiet', function () {
+          api('admin/upload' + slot + '/' + c.id + '/' + f.name).then(function (r) { var a2 = document.createElement('a'); a2.href = r.url; a2.textContent = 'Download ' + f.name + ' (link valid 5 minutes)'; a2.rel = 'noopener'; li.textContent = ''; li.appendChild(a2); }).catch(fail);
+        });
+        li.appendChild(link); li.appendChild(document.createTextNode(' ' + (f.size / 1048576).toFixed(2) + ' MB · ' + when(f.time))); ul.appendChild(li);
       });
-      li.appendChild(link); li.appendChild(document.createTextNode(' ' + (f.size / 1048576).toFixed(2) + ' MB · ' + when(f.time))); ul.appendChild(li);
+      if (!ups.length) { var li2 = document.createElement('li'); li2.textContent = 'Nothing yet.'; ul.appendChild(li2); } u.appendChild(ul);
+      var sm = col(x[1] + ': executive summary'), p = document.createElement('div'); p.className = 'preview'; p.textContent = bytes ? 'Loading…' : 'Not written yet.'; sm.appendChild(p);
+      if (bytes) api('admin/summary' + slot + '/' + c.id).then(function (t) { p.innerHTML = md(t); }).catch(fail);
     });
-    if (!c.uploads.length) { var li2 = document.createElement('li'); li2.textContent = 'Nothing yet.'; ul.appendChild(li2); } u.appendChild(ul);
-    var s = col('Executive summary'), p = document.createElement('div'); p.className = 'preview'; p.textContent = c.summary_bytes ? 'Loading…' : 'Not written yet.'; s.appendChild(p);
-    if (c.summary_bytes) api('admin/summary/' + c.id).then(function (t) { p.innerHTML = md(t); }).catch(fail);
     box.scrollIntoView({ block: 'nearest' });
   }
 
