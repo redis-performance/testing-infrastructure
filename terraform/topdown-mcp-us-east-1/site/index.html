@@ -11,7 +11,7 @@
 :root {
   --bg: #fcfcf8; --surface: #f3f5ea; --ink: #083d44; --muted: #4d6c70; --line: #dfe4d6;
   --flag: #e2fb8f; --flag-ink: #083d44; --done: #083d44; --done-ink: #e2fb8f; --mark: #e2fb8f; --mark-ink: #083d44;
-  --code-bg: #083d44; --code-ink: #f3f6e4; --code-dim: #9dbdb9;
+  --code-bg: #083d44; --code-ink: #f3f6e4; --code-dim: #9dbdb9; --no: #b3261e;
   --display: Inter, "Segoe UI", system-ui, sans-serif;
   --body: Inter, "Segoe UI", system-ui, sans-serif;
   --mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
@@ -19,11 +19,11 @@
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0b3138; --surface: #10404a; --ink: #f1f5e9; --muted: #a9c0bd; --line: #1f555f;
   --flag: #e2fb8f; --flag-ink: #083d44; --done: #f1f5e9; --done-ink: #083d44; --mark: #e2fb8f; --mark-ink: #083d44;
-  --code-bg: #061f24; --code-ink: #eef3e6; --code-dim: #8fb0ad; color-scheme: dark } }
+  --code-bg: #061f24; --code-ink: #eef3e6; --code-dim: #8fb0ad; --no: #ff9c8c; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0b3138; --surface: #10404a; --ink: #f1f5e9; --muted: #a9c0bd; --line: #1f555f;
   --flag: #e2fb8f; --flag-ink: #083d44; --done: #f1f5e9; --done-ink: #083d44; --mark: #e2fb8f; --mark-ink: #083d44;
-  --code-bg: #061f24; --code-ink: #eef3e6; --code-dim: #8fb0ad; color-scheme: dark }
+  --code-bg: #061f24; --code-ink: #eef3e6; --code-dim: #8fb0ad; --no: #ff9c8c; color-scheme: dark }
 
 body { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--body);
   padding-block: 2.5rem 4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
@@ -42,6 +42,25 @@ code { font: 0.88em var(--mono); background: color-mix(in srgb, var(--ink) 8%, t
 a { color: inherit; text-underline-offset: 3px; }
 :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 
+.loop { margin: 0; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.loop-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); padding: 0.5rem; }
+.loop svg { display: block; width: 100%; min-width: 40rem; height: auto; font-family: var(--body); }
+.loop figcaption { color: var(--muted); font-size: 0.93rem; }
+.loop text { fill: var(--ink); font-size: 15px; text-anchor: middle; }
+.loop .d-small { font-size: 12.5px; fill: var(--muted); }
+.loop .d-strong { font-weight: 600; }
+.loop .d-box { fill: var(--bg); stroke: var(--ink); stroke-width: 1.5; }
+.loop .d-group { fill: none; stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.loop .d-ask { fill: var(--mark); stroke: var(--mark-ink); stroke-width: 1.5; }
+.loop .d-on-ask { fill: var(--mark-ink); font-weight: 600; font-size: 14px; }
+.loop .d-accept { fill: var(--done); stroke: var(--done); }
+.loop .d-on-accept { fill: var(--done-ink); font-weight: 600; letter-spacing: 0.06em; }
+.loop .d-discard { fill: var(--bg); stroke: var(--no); stroke-width: 1.5; }
+.loop .d-line path { fill: none; stroke: var(--ink); stroke-width: 1.6; }
+.loop .d-no path { stroke: var(--no); }
+.loop .d-head { fill: var(--ink); }
+.loop .d-head-no { fill: var(--no); }
+.loop .d-no-text { fill: var(--no); }
 .pick { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .pick button { font: 500 0.95rem var(--body); color: var(--ink); background: var(--surface); border: 1px solid var(--line);
   padding: 0.55rem 0.9rem; border-radius: 999px; cursor: pointer; }
@@ -108,7 +127,53 @@ th { font: 500 0.72rem var(--mono); letter-spacing: 0.08em; text-transform: uppe
   <section>
     <p class="eyebrow">Redis performance · agent workspace exercise</p>
     <h1>Conquer the Flag</h1>
-    <p class="lede">Five flags, one experiment, an AI agent you direct. We grade the method and your judgment, not the size of the speed-up. A sound "no effect, here is why" takes every flag.</p>
+    <p class="lede"><strong>The goal:</strong> understand how our population-based, autonomous AI agent workspaces work, and prove it.</p>
+    <p>A workspace runs on a laptop, fully autonomously. People and agents work in it with the same tools and the same context. This is the loop it runs:</p>
+    <figure class="loop">
+      <div class="loop-scroll"><svg viewBox="0 0 1010 590" role="img" aria-labelledby="loop-title loop-desc">
+        <title id="loop-title">The agent-driven optimization loop</title>
+        <desc id="loop-desc">An idea goes to an agent coordinator, which hands it to a population of agents deciding how to improve. They vote. If they agree, the change is benchmarked. If the benchmark shows an improvement, it is verified a second time with a profile or top-down analysis. A confirmed improvement is accepted. Without agreement the proposals are revised; without an improvement the change is discarded and a new round starts; an unconfirmed improvement goes back to the population.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head"/></marker>
+          <marker id="ah-no" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="d-head-no"/></marker>
+        </defs>
+        <g class="d-line">
+          <path d="M130 150H168" marker-end="url(#ah)"/><path d="M320 150H368" marker-end="url(#ah)"/>
+          <path d="M560 150H638" marker-end="url(#ah)"/><path d="M780 150H848" marker-end="url(#ah)"/>
+          <path d="M915 180V380" marker-end="url(#ah)"/><path d="M835 430H797" marker-end="url(#ah)"/>
+          <path d="M625 430H587" marker-end="url(#ah)"/><path d="M415 430H362" marker-end="url(#ah)"/>
+        </g>
+        <g class="d-line d-no">
+          <path d="M710 205V300H520V272" marker-end="url(#ah-no)"/>
+          <path d="M500 382V335H420V272" marker-end="url(#ah-no)"/>
+          <path d="M915 478V528" marker-end="url(#ah-no)"/>
+          <path d="M855 552H200V187" stroke-dasharray="6 5" marker-end="url(#ah-no)"/>
+        </g>
+        <ellipse class="d-box" cx="75" cy="150" rx="55" ry="32"/><text x="75" y="155">Idea</text>
+        <rect class="d-box" x="170" y="115" width="150" height="70" rx="8"/><text x="245" y="146">Agent</text><text x="245" y="165">coordinator</text>
+        <rect class="d-group" x="370" y="30" width="190" height="240" rx="10"/>
+        <text x="465" y="54" class="d-strong">Population</text><text x="465" y="72" class="d-small">deciding how to improve</text>
+        <rect class="d-box" x="392" y="86" width="146" height="32" rx="6"/><text x="465" y="107">Agent 1</text>
+        <rect class="d-box" x="392" y="130" width="146" height="32" rx="6"/><text x="465" y="151">Agent 2</text>
+        <rect class="d-box" x="392" y="174" width="146" height="32" rx="6"/><text x="465" y="195">Agent 3</text>
+        <rect class="d-box" x="392" y="218" width="146" height="32" rx="6"/><text x="465" y="239">Agent N</text>
+        <path class="d-ask" d="M640 150L710 95L780 150L710 205z"/><text x="710" y="155" class="d-on-ask">Agree?</text>
+        <rect class="d-box" x="850" y="120" width="130" height="60" rx="8"/><text x="915" y="155">Benchmark</text>
+        <path class="d-ask" d="M835 430L915 382L995 430L915 478z"/><text x="915" y="435" class="d-on-ask">Improvement?</text>
+        <rect class="d-box" x="625" y="395" width="170" height="70" rx="8"/><text x="710" y="417">2nd empirical</text><text x="710" y="435">verification</text><text x="710" y="453" class="d-small">profile / top-down</text>
+        <path class="d-ask" d="M415 430L500 382L585 430L500 478z"/><text x="500" y="426" class="d-on-ask">Confirmed</text><text x="500" y="444" class="d-on-ask">improvement?</text>
+        <rect class="d-accept" x="250" y="402" width="110" height="56" rx="8"/><text x="305" y="435" class="d-on-accept">ACCEPT</text>
+        <rect class="d-discard" x="855" y="530" width="120" height="44" rx="8"/><text x="915" y="557" class="d-no-text">Discard</text>
+        <text x="599" y="142" class="d-small">vote</text><text x="814" y="142" class="d-small">yes</text>
+        <text x="816" y="422" class="d-small">yes</text><text x="388" y="422" class="d-small">yes</text>
+        <text x="615" y="292" class="d-small d-no-text">no: revise proposals</text>
+        <text x="412" y="340" class="d-small d-no-text" style="text-anchor:end">no: not confirmed, try again</text>
+        <text x="931" y="508" class="d-small d-no-text" style="text-anchor:start">no</text>
+        <text x="520" y="544" class="d-small d-no-text">new round</text>
+      </svg></div>
+      <figcaption>A coordinator hands an idea to a population of agents. They propose and vote. An agreed change is benchmarked, and a gain must be confirmed a second time, with a profile or top-down analysis, before it is accepted. Everything else is revised or discarded, and the next round starts.</figcaption>
+    </figure>
+    <p><strong>Prove you understand all of it</strong> by adding experiments to one of our workspaces, or by building one from scratch for a Redis-related project. Five flags mark the way. We grade the method and your judgment, not the size of the speed-up: a sound "no effect, here is why" takes every flag.</p>
   </section>
 
   <section aria-labelledby="h-pick">
