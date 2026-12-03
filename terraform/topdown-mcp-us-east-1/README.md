@@ -128,6 +128,16 @@ The API also publishes the current candidates' htpasswd lines (no keys) in the p
 `shared/candidate-users`, which the profile server (`ultra-pyroscope-us-east-1`) reads together with
 `htpasswd/admin`: there a candidate has a private tenant named after their user, and a manager reads any.
 
+**Spend.** With an OpenAI admin key in the parameter `openai-admin-key`, and each candidate's OpenAI project
+ID in their row, the manager's table shows what that project cost over the last 30 days (OpenAI's
+organization costs API, cached 5 minutes). Without the key the column stays empty.
+
+```bash
+read -rsp "OpenAI admin key: " K; echo
+aws ssm put-parameter --profile bench --region us-east-1 --type SecureString --overwrite \
+  --name /topdown-mcp-us-east-1/openai-admin-key --value "$K"; unset K
+```
+
 Create the API keys yourself, one per candidate and provider, each with a spend cap, and delete them at
 the provider when the candidate is done: removing a candidate here hides the keys but does not revoke
 them. The keys are readable by anyone who has that candidate's password.
