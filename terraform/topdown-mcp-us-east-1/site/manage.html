@@ -75,7 +75,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
   <section id="board" hidden>
     <div class="wrap"><table>
-      <thead><tr><th>Candidate</th><th>Email</th><th>Workspace</th><th>Expires</th><th>Keys</th><th>First sign-in</th><th>Last sign-in</th><th>Sign-ins</th><th>Copied</th><th>Summary</th><th>Uploads</th><th></th></tr></thead>
+      <thead><tr><th>Candidate</th><th>Email</th><th>Workspace</th><th>Expires</th><th>Keys</th><th>Spend</th><th>First sign-in</th><th>Last sign-in</th><th>Sign-ins</th><th>Copied</th><th>Summary</th><th>Uploads</th><th></th></tr></thead>
       <tbody id="rows"></tbody>
     </table></div>
     <p class="muted" id="board-msg" aria-live="polite"></p>
@@ -97,9 +97,10 @@ a { color: inherit; text-underline-offset: 3px; }
       <label>Expires (UTC) <input type="date" id="f-expires" required></label>
       <label>Anthropic key <input type="password" id="f-anthropic" placeholder="leave empty to keep"></label>
       <label>OpenAI key <input type="password" id="f-openai" placeholder="leave empty to keep"></label>
+      <label>OpenAI project ID <input type="text" id="f-project" placeholder="proj_…" autocapitalize="none" spellcheck="false"></label>
       <button type="submit" id="f-save">Add candidate</button>
       <button type="button" class="quiet" id="f-clear">Clear</button>
-      <p class="muted" style="flex: 1 1 100%">Create the OpenAI key first: one project per candidate, with a budget and "Enforce a hard limit" on. The Anthropic field is optional. An existing id is updated; empty key fields keep the stored keys. A new login is active within a minute.</p>
+      <p class="muted" style="flex: 1 1 100%">Create the OpenAI key first: one project per candidate, with a budget and "Enforce a hard limit" on. The Anthropic field is optional. With the project ID, the Spend column shows what that project cost over the last 30 days. An existing id is updated; empty key fields keep the stored keys. A new login is active within a minute.</p>
     </form>
   </section>
 </main>
@@ -165,6 +166,7 @@ a { color: inherit; text-underline-offset: 3px; }
       [['A', c.anthropic_api_key, 'Anthropic'], ['O', c.openai_api_key, 'OpenAI']].forEach(function (k) {
         var s = document.createElement('span'); s.className = 'pill' + (k[1] ? ' on' : ''); s.textContent = k[0]; s.title = k[2] + (k[1] ? ' key attached' : ' key missing'); keys.appendChild(s); keys.appendChild(document.createTextNode(' '));
       });
+      cell(tr, c.spend_usd === null || c.spend_usd === undefined ? '—' : '$' + c.spend_usd.toFixed(2)).title = c.openai_project_id ? 'OpenAI project ' + c.openai_project_id + ', last ' + data.spend_days + ' days' : 'No OpenAI project ID on this candidate';
       cell(tr, when(c.first_login) || 'never', c.first_login ? '' : 'never');
       cell(tr, when(c.last_login) || 'never', c.last_login ? '' : 'never');
       cell(tr, String(c.logins)); cell(tr, String(c.copies));
@@ -183,11 +185,11 @@ a { color: inherit; text-underline-offset: 3px; }
       }));
       rows.appendChild(tr);
     });
-    if (!data.candidates.length) { var tr = document.createElement('tr'); cell(tr, 'No candidates yet. Add one below.').colSpan = 12; rows.appendChild(tr); }
+    if (!data.candidates.length) { var tr = document.createElement('tr'); cell(tr, 'No candidates yet. Add one below.').colSpan = 13; rows.appendChild(tr); }
     var sel = $('f-workspace'); if (!sel.options.length) data.workspaces.forEach(function (w) { var o = document.createElement('option'); o.value = o.textContent = w; sel.appendChild(o); });
   }
   function fail(e) { $('board-msg').textContent = e.message || 'The server did not answer.'; }
-  function load() { return api('admin/candidates').then(function (d) { data = d; render(); }); }
+  function load() { return api('admin/candidates').then(function (d) { data = d; render(); if (d.spend_note) $('board-msg').textContent = d.spend_note; }); }
 
   function detail(c) {
     var box = $('detail'); box.textContent = ''; box.hidden = false;
@@ -212,7 +214,7 @@ a { color: inherit; text-underline-offset: 3px; }
 
   function edit(c) {
     $('f-id').value = c.id; $('f-id').readOnly = true; $('f-email').value = c.email; $('f-workspace').value = c.workspace; $('f-expires').value = c.expires;
-    $('f-anthropic').value = ''; $('f-openai').value = '';
+    $('f-anthropic').value = ''; $('f-openai').value = ''; $('f-project').value = c.openai_project_id || '';
     $('editor-title').textContent = 'Edit ' + c.user; $('f-save').textContent = 'Save changes'; $('editor').scrollIntoView({ block: 'nearest' });
   }
   function clear() {
@@ -235,6 +237,7 @@ a { color: inherit; text-underline-offset: 3px; }
     var body = { id: $('f-id').value.trim(), email: $('f-email').value.trim(), workspace: $('f-workspace').value, expires: $('f-expires').value };
     if ($('f-anthropic').value) body.anthropic_api_key = $('f-anthropic').value.trim();
     if ($('f-openai').value) body.openai_api_key = $('f-openai').value.trim();
+    body.openai_project_id = $('f-project').value.trim();
     save(body);
   });
   $('f-clear').addEventListener('click', clear);

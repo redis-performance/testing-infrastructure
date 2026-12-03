@@ -24,6 +24,7 @@ import subprocess
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import base64
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -45,6 +46,9 @@ BASE = '/conquer-the-flag/api/'
 TOPDOWN_URL = os.environ.get('CTF_TOPDOWN_URL') or 'https://%s/mcp' % os.environ.get('HOST_NAME', 'localhost')
 PYROSCOPE_URL = os.environ.get('CTF_PYROSCOPE_URL', 'https://pyroscope.cto.redislabs.com')
 BASELINE_EXPERIMENT = os.environ.get('CTF_BASELINE_EXPERIMENT', 'baseline-2026-12-02')
+# An OpenAI admin key (read access to usage), for the manager's Spend column. Optional.
+ADMIN_KEY_PARAMETER = os.environ['SSM_PREFIX'].rstrip('/') + '/openai-admin-key'
+SPEND_DAYS = 30
 SERVICES = {'hdr': 'hdr-bench', 'ffc': 'ffc-bench', 'tdigest': 'tdigest-bench'}
 PROFILE_TYPE = 'process_cpu:cpu:nanoseconds:cpu:nanoseconds'
 
@@ -60,6 +64,7 @@ ID = re.compile(r'[a-z][a-z0-9]{2,15}')
 EMAIL = re.compile(r'[^@\s"<>]{1,64}@[^@\s"<>]{1,180}')
 DATE = re.compile(r'\d{4}-\d{2}-\d{2}')
 KEY = re.compile(r'[A-Za-z0-9_-]{20,400}')
+PROJECT = re.compile(r'proj_[A-Za-z0-9_-]{6,60}')
 HASH = re.compile(r'\$6\$[./A-Za-z0-9]{1,16}\$[./A-Za-z0-9]{86}')
 FILENAME = re.compile(r'[A-Za-z0-9][A-Za-z0-9._-]{0,99}')
 EVENT_TYPES = {'copy', 'agent', 'workspace', 'flag'}
@@ -202,7 +207,8 @@ def save_candidate(body):
             ('workspace', lambda v: v in TENANTS, 'workspace: one of ' + ', '.join(TENANTS)),
             ('expires', lambda v: DATE.fullmatch(v), 'expires: a date, YYYY-MM-DD'),
             ('anthropic_api_key', lambda v: v == '' or KEY.fullmatch(v), 'anthropic_api_key: unexpected characters or length'),
-            ('openai_api_key', lambda v: v == '' or KEY.fullmatch(v), 'openai_api_key: unexpected characters or length')):
+            ('openai_api_key', lambda v: v == '' or KEY.fullmatch(v), 'openai_api_key: unexpected characters or length'),
+            ('openai_project_id', lambda v: v == '' or PROJECT.fullmatch(v), 'openai_project_id: looks like proj_...')):
         if field in body and body[field] is not None:
             v = body[field]
             if not isinstance(v, str) or not check(v):
@@ -223,8 +229,45 @@ def save_candidate(body):
     return {'id': cid, 'user': 'c-' + cid, 'created': current is None, 'password': password}
 
 
+_spend = {'at': 0.0, 'by_project': {}, 'note': ''}
+
+
+def spend_by_project():
+    """USD spent per OpenAI project over the last SPEND_DAYS days, from OpenAI's costs API. Cached 5 minutes."""
+    if time.time() - _spend['at'] < 300:
+        return _spend['by_project'], _spend['note']
+    by_project, note = {}, ''
+    try:
+        key = ssm.get_parameter(Name=ADMIN_KEY_PARAMETER, WithDecryption=True)['Parameter']['Value'].strip()
+        page, start = None, int(time.time()) - SPEND_DAYS * 86400
+        for _ in range(20):
+            url = 'https://api.openai.com/v1/organization/costs?start_time=%d&group_by=project_id&limit=%d%s' % (
+                start, SPEND_DAYS + 1, '&page=' + urllib.parse.quote(page) if page else '')
+            with NO_REDIRECT.open(urllib.request.Request(url, headers={'Authorization': 'Bearer ' + key}), timeout=25) as r:
+                data = json.loads(r.read())
+            for bucket in data.get('data', []):
+                for item in bucket.get('results', []):
+                    pid = item.get('project_id')
+                    if pid:
+                        by_project[pid] = by_project.get(pid, 0.0) + float((item.get('amount') or {}).get('value') or 0)
+            page = data.get('next_page')
+            if not data.get('has_more') or not page:
+                break
+    except ClientError as e:
+        note = ('No OpenAI admin key is stored, so spend is not shown.' if e.response['Error']['Code'] == 'ParameterNotFound'
+                else 'The OpenAI admin key could not be read.')
+    except urllib.error.HTTPError as e:
+        note = 'OpenAI answered HTTP %d to the admin key, so spend is not shown.' % e.code
+    except Exception as e:
+        print('ctf: spend: %s' % type(e).__name__, flush=True)
+        note = 'OpenAI could not be reached, so spend is not shown.'
+    _spend.update(at=time.time(), by_project=by_project, note=note)
+    return by_project, note
+
+
 def list_candidates():
     rows = []
+    spend, _ = spend_by_project()
     for cid, value in sorted(candidate_parameters().items()):
         user = 'c-' + cid
         state = load_state(user)
@@ -234,6 +277,9 @@ def list_candidates():
             'id': cid, 'user': user, 'email': value.get('email', ''), 'workspace': value.get('workspace', ''),
             'expires': value.get('expires', ''),
             'anthropic_api_key': bool(value.get('anthropic_api_key')), 'openai_api_key': bool(value.get('openai_api_key')),
+            'openai_project_id': value.get('openai_project_id', ''),
+            'spend_usd': (round(spend.get(value['openai_project_id'], 0.0), 2)
+                          if value.get('openai_project_id') and not _spend['note'] else None),
             'first_login': state['first_login'], 'last_login': state['last_login'], 'logins': state['logins'],
             'copies': len(copies), 'copied': sorted({e['detail'] for e in copies}),
             'events': state['events'][-100:],
@@ -558,7 +604,9 @@ class Handler(BaseHTTPRequestHandler):
         if method == 'GET' and route == 'me':
             raise Refuse(404, 'this is a manager login: use the manage page')
         if method == 'GET' and route == 'admin/candidates':
-            return self.send(200, {'candidates': list_candidates(), 'workspaces': TENANTS, 'now': now()})
+            rows = list_candidates()
+            return self.send(200, {'candidates': rows, 'workspaces': TENANTS, 'now': now(),
+                                   'spend_days': SPEND_DAYS, 'spend_note': _spend['note']})
         if method == 'POST' and route == 'admin/candidates':
             return self.send(200, save_candidate(self.json_body()))
         m = re.fullmatch(r'admin/candidates/([a-z][a-z0-9]{2,15})', route)
