@@ -1,0 +1,39 @@
+# Tempo 3, monolithic (-target=all, no Kafka). Blocks in S3; the WAL on the data volume. Only the
+# collector writes (OTLP gRPC) and only Grafana reads, both on 127.0.0.1.
+stream_over_http_enabled: true
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3200
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9096
+  log_level: info
+
+memberlist:
+  bind_addr: [127.0.0.1]
+  bind_port: 7946
+  advertise_addr: 127.0.0.1
+
+distributor:
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 127.0.0.1:4417
+
+backend_worker:
+  compaction:
+    block_retention: ${retention}
+
+storage:
+  trace:
+    backend: s3
+    s3:
+      bucket: ${bucket}
+      endpoint: s3.${region}.amazonaws.com
+      region: ${region}
+    wal:
+      path: /var/tempo/wal
+
+usage_report:
+  reporting_enabled: false

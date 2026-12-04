@@ -1,0 +1,56 @@
+# Loki 3, single binary. Chunks and the TSDB index in S3; WAL, index cache and compactor state on the data
+# volume. One tenant (auth off): only the collector writes and only Grafana reads, both on 127.0.0.1.
+auth_enabled: false
+
+server:
+  http_listen_address: 127.0.0.1
+  http_listen_port: 3100
+  grpc_listen_address: 127.0.0.1
+  grpc_listen_port: 9095
+  log_level: info
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+  storage:
+    s3:
+      bucketnames: ${bucket}
+      endpoint: s3.${region}.amazonaws.com
+      region: ${region}
+
+schema_config:
+  configs:
+    - from: "2026-12-01"
+      store: tsdb
+      object_store: s3
+      schema: v13
+      index:
+        prefix: index_
+        period: 24h
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: s3
+
+limits_config:
+  retention_period: ${retention}
+  allow_structured_metadata: true
+  volume_enabled: true
+  # The source (set by the collector from the push credential) is a stream label; the rest of the resource
+  # and the event attributes are structured metadata.
+  otlp_config:
+    resource_attributes:
+      attributes_config:
+        - action: index_label
+          attributes: [agent.source]
+
+pattern_ingester:
+  enabled: false
+
+analytics:
+  reporting_enabled: false
