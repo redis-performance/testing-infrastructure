@@ -41,6 +41,12 @@ Claude Code already sends `<REDACTED>` for prompts unless `OTEL_LOG_USER_PROMPTS
 
 ## Apply
 
+`./apply.sh --alarm-email <you>@redis.com --wait` does all of this section and steps 2–3 of the next one:
+it checks the account, plans and asks before applying (it stops if the plan would replace or destroy the
+data volume, a bucket or the EIP), creates any missing SSM parameters without overwriting existing ones,
+prints the DNS record to create, and waits for the server to come up. Client passwords are kept as
+SecureStrings under `/agent-otel-us-east-1-clients/<source>-1`, which the server's role can't read. By hand:
+
 ```bash
 cd terraform/agent-otel-us-east-1
 AWS_PROFILE=bench terraform init
