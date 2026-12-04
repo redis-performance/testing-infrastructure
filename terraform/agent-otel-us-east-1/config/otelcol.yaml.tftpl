@@ -36,31 +36,40 @@ processors:
   # a key the list misses can't be stored whole, and scrubbed of things that look like credentials.
   transform/redact:
     error_mode: ignore
+    # One group per context: a group mixing contexts runs once per item of its lowest one (a span-event
+    # statement in the span group would skip every span without events, deletions included).
     trace_statements:
-      - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
-      - 'delete_matching_keys(span.attributes, "${content_keys}")'
-      - 'delete_matching_keys(spanevent.attributes, "${content_keys}")'
-      - 'truncate_all(resource.attributes, 1024)'
-      - 'truncate_all(span.attributes, 1024)'
-      - 'truncate_all(spanevent.attributes, 1024)'
-      - 'replace_all_patterns(span.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
-      - 'replace_all_patterns(spanevent.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
-      - 'set(span.name, Substring(span.name, 0, 256)) where Len(span.name) > 256'
+      - statements:
+          - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
+          - 'truncate_all(resource.attributes, 1024)'
+      - statements:
+          - 'delete_matching_keys(span.attributes, "${content_keys}")'
+          - 'truncate_all(span.attributes, 1024)'
+          - 'replace_all_patterns(span.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
+          - 'set(span.name, Substring(span.name, 0, 256)) where Len(span.name) > 256'
+      - statements:
+          - 'delete_matching_keys(spanevent.attributes, "${content_keys}")'
+          - 'truncate_all(spanevent.attributes, 1024)'
+          - 'replace_all_patterns(spanevent.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
     log_statements:
-      - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
-      - 'delete_matching_keys(log.attributes, "${content_keys}")'
-      - 'truncate_all(resource.attributes, 1024)'
-      - 'truncate_all(log.attributes, 1024)'
-      - 'replace_all_patterns(log.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
-      # Claude Code's bodies are the event name. A structured body could hold anything: not stored.
-      - 'set(log.body, "<redacted-structured-body>") where log.body != nil and not IsString(log.body)'
-      - 'set(log.body, Substring(log.body, 0, 1024)) where IsString(log.body) and Len(log.body) > 1024'
-      - 'replace_pattern(log.body, "${secret_pattern}", "<redacted-secret>") where IsString(log.body)'
+      - statements:
+          - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
+          - 'truncate_all(resource.attributes, 1024)'
+      - statements:
+          - 'delete_matching_keys(log.attributes, "${content_keys}")'
+          - 'truncate_all(log.attributes, 1024)'
+          - 'replace_all_patterns(log.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
+          # Claude Code's bodies are the event name. A structured body could hold anything: not stored.
+          - 'set(log.body, "<redacted-structured-body>") where log.body != nil and not IsString(log.body)'
+          - 'set(log.body, Substring(log.body, 0, 1024)) where IsString(log.body) and Len(log.body) > 1024'
+          - 'replace_pattern(log.body, "${secret_pattern}", "<redacted-secret>") where IsString(log.body)'
     metric_statements:
-      - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
-      - 'delete_matching_keys(datapoint.attributes, "${identity_keys}")'
-      - 'truncate_all(resource.attributes, 256)'
-      - 'truncate_all(datapoint.attributes, 256)'
+      - statements:
+          - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
+          - 'truncate_all(resource.attributes, 256)'
+      - statements:
+          - 'delete_matching_keys(datapoint.attributes, "${identity_keys}")'
+          - 'truncate_all(datapoint.attributes, 256)'
 
   # Claude Code exports delta sums; Prometheus stores cumulative ones.
   delta_to_cumulative:
