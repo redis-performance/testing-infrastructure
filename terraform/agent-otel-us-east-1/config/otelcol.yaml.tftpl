@@ -1,0 +1,111 @@
+# OpenTelemetry Collector: the only writer of Tempo, Loki and Prometheus. nginx (TLS, push credentials) is
+# in front and sets X-Agent-Source from the authenticated user; everything here listens on 127.0.0.1.
+extensions:
+  health_check:
+    endpoint: 127.0.0.1:13133
+  # Exporter queues survive a collector or backend restart.
+  file_storage:
+    directory: /var/lib/otelcol/queue
+    create_directory: true
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+        include_metadata: true
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 600
+    spike_limit_mib: 150
+
+  # The source comes from the push credential (nginx), never from the client: whatever the client sent is
+  # dropped first.
+  resource/source:
+    attributes:
+      - key: agent.source
+        action: delete
+      - key: agent.source
+        from_context: metadata.x-agent-source
+        action: insert
+
+  # Prompts, responses, tool inputs and outputs and emails are never stored, whatever the client is
+  # configured to send (the patterns are in redaction.tf). Any other string is cut to 1 KiB, so content under
+  # a key the list misses can't be stored whole, and scrubbed of things that look like credentials.
+  transform/redact:
+    error_mode: ignore
+    trace_statements:
+      - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
+      - 'delete_matching_keys(span.attributes, "${content_keys}")'
+      - 'delete_matching_keys(spanevent.attributes, "${content_keys}")'
+      - 'truncate_all(resource.attributes, 1024)'
+      - 'truncate_all(span.attributes, 1024)'
+      - 'truncate_all(spanevent.attributes, 1024)'
+      - 'replace_all_patterns(span.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
+      - 'replace_all_patterns(spanevent.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
+      - 'set(span.name, Substring(span.name, 0, 256)) where Len(span.name) > 256'
+    log_statements:
+      - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
+      - 'delete_matching_keys(log.attributes, "${content_keys}")'
+      - 'truncate_all(resource.attributes, 1024)'
+      - 'truncate_all(log.attributes, 1024)'
+      - 'replace_all_patterns(log.attributes, "value", "${secret_pattern}", "<redacted-secret>")'
+      # Claude Code's bodies are the event name. A structured body could hold anything: not stored.
+      - 'set(log.body, "<redacted-structured-body>") where log.body != nil and not IsString(log.body)'
+      - 'set(log.body, Substring(log.body, 0, 1024)) where IsString(log.body) and Len(log.body) > 1024'
+      - 'replace_pattern(log.body, "${secret_pattern}", "<redacted-secret>") where IsString(log.body)'
+    metric_statements:
+      - 'delete_matching_keys(resource.attributes, "${identity_keys}")'
+      - 'delete_matching_keys(datapoint.attributes, "${identity_keys}")'
+      - 'truncate_all(resource.attributes, 256)'
+      - 'truncate_all(datapoint.attributes, 256)'
+
+  # Claude Code exports delta sums; Prometheus stores cumulative ones.
+  delta_to_cumulative:
+    max_stale: 15m
+
+  batch:
+    timeout: 5s
+
+exporters:
+  otlp_grpc/tempo:
+    endpoint: 127.0.0.1:4417
+    tls:
+      insecure: true
+    sending_queue:
+      storage: file_storage
+  otlp_http/loki:
+    endpoint: http://127.0.0.1:3100/otlp
+    sending_queue:
+      storage: file_storage
+  otlp_http/prometheus:
+    endpoint: http://127.0.0.1:9090/api/v1/otlp
+    sending_queue:
+      storage: file_storage
+
+service:
+  extensions: [health_check, file_storage]
+  telemetry:
+    metrics:
+      level: normal
+      readers:
+        - pull:
+            exporter:
+              prometheus:
+                host: 127.0.0.1
+                port: 8888
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/source, transform/redact, batch]
+      exporters: [otlp_grpc/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/source, transform/redact, batch]
+      exporters: [otlp_http/loki]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, resource/source, transform/redact, delta_to_cumulative, batch]
+      exporters: [otlp_http/prometheus]
