@@ -90,6 +90,7 @@ The same server hosts the exercise page and gives each candidate a login of thei
 | path | what |
 |---|---|
 | `/conquer-the-flag/` | The page: public, static, no secrets in it. Its source is `site/index.html`; Terraform uploads it to a private S3 bucket and the server copies it every 5 minutes, so changing the page doesn't replace the instance. |
+| `site/give-the-agents-a-cluster-p99conf-2026.pdf` | The slides of the P99 CONF 2026 talk. Not served by the server: the page links to this file on GitHub. |
 | `/conquer-the-flag/me.json` | Behind the candidate's login: their workspace, expiry date and their two API keys. Never cached. A tenant user gets 404. |
 | `/mcp` | The candidate's login works here too. Their runs are labelled `tenant=c-<id>`, so what a candidate pushed can be listed by tenant. |
 

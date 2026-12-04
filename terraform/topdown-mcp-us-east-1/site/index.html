@@ -234,13 +234,13 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
   <ol>
     <li><a href="#goal"><span>00</span>The goal</a></li>
     <li><a href="#signin"><span>01</span>Sign in</a></li>
-    <li><a href="#ground"><span>02</span>Pick your base project</a></li>
-    <li><a href="#setup"><span>03</span>Set up your machine</a></li>
-    <li><a href="#connect"><span>04</span>Connect your agent</a></li>
-    <li><a href="#challenge-1"><span>05</span>Challenge 1 · required</a></li>
-    <li><a href="#challenge-2"><span>06</span>Challenge 2 · bonus</a></li>
-    <li><a href="#scoring"><span>07</span>Scoring</a></li>
-    <li><a href="#background"><span>08</span>Talks and tools</a></li>
+    <li><a href="#background"><span>02</span>More context</a></li>
+    <li><a href="#ground"><span>03</span>Pick your base project</a></li>
+    <li><a href="#setup"><span>04</span>Set up your machine</a></li>
+    <li><a href="#connect"><span>05</span>Connect your agent</a></li>
+    <li><a href="#challenge-1"><span>06</span>Challenge 1 · required</a></li>
+    <li><a href="#challenge-2"><span>07</span>Challenge 2 · bonus</a></li>
+    <li><a href="#scoring"><span>08</span>Scoring</a></li>
   </ol>
   <p class="foot">Questions, any time:<br>reply to the email that brought you here</p>
 </nav>
@@ -355,11 +355,64 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     </div>
   </section>
 
-  <section class="band" id="ground" aria-labelledby="h-pick">
+  <section class="band" id="background" aria-labelledby="h-bg">
     <div class="band-head">
     <p class="idx">02</p>
+    <h2 id="h-bg">More context on our work</h2>
+    <p>Optional reading, for when you want to understand our work, or a tool or dependency we own and maintain, in more depth. We presented this way of working at two conferences in 2026, and the tools are open source. Use as much of it as helps you.</p>
+    </div>
+    <div class="band-body">
+    <div class="cols">
+      <div>
+        <h3>The talk: Give the Agent a Cluster</h3>
+        <p>P99 CONF 2026, 28 minutes. <a href="https://www.youtube.com/watch?v=E0qYgZGGsRE"><strong>Watch it on YouTube</strong></a> · <a href="https://github.com/redis-performance/testing-infrastructure/blob/master/terraform/topdown-mcp-us-east-1/site/give-the-agents-a-cluster-p99conf-2026.pdf"><strong>Slides (PDF, 32 pages)</strong></a> · <a href="https://p99conf.io/session/give-the-agent-a-cluster-effective-ai-for-performance-engineering-at-scale/">session page</a></p>
+        <p>What it covers, in order:</p>
+        <ul>
+          <li><strong>What is actually new.</strong> The human is no longer the bottleneck for iterating, the agent has live observability data in its context, and the evaluation is automated: benchmark results replace intuition.</li>
+          <li><strong>The two loops we run at Redis.</strong> A planning loop (about 100K tokens, 10 minutes) and an experimentation loop (about 400K tokens, 1.5 hours including the runs on hardware), with no human involved.</li>
+          <li><strong>Three checks for every candidate change.</strong> Functional, benchmark, then top-down analysis or a profile.</li>
+          <li><strong>Why data and context matter.</strong> What the agent gets from the top-down MCP server, next to what a person used to read off a vendor tool.</li>
+          <li><strong>The evaluation function and its safety rails.</strong> Keep, revert or park; stop after three rejected approaches in a row; the benchmark specification is read-only for the agent.</li>
+          <li><strong>How effective it has been.</strong> About 13% of approaches accepted, about 61M tokens, 39 pull requests across 10 open-source repositories. And what agents expose faster than people do: flaky benchmarks and non-deterministic decisions.</li>
+        </ul>
+        <p class="muted">The thresholds in the talk are those of our Redis loop. For this exercise the rule is the one in <code>AGENTS.md</code> of your workspace.</p>
+        <p>The same work was presented earlier in the year as "Give the Agents a Cluster" at <a href="https://devopsproeurope.eu/devops-pro-europe-2026/">DevOps Pro Europe 2026</a>, Vilnius, May 2026. No public recording that we know of.</p>
+      </div>
+      <div>
+        <h3>The workspaces</h3>
+        <ul>
+          <li><a href="https://github.com/redis-performance/hdr-agent-workspace">hdr-agent-workspace</a>: around <a href="https://github.com/HdrHistogram/HdrHistogram_c">HdrHistogram_c</a>.</li>
+          <li><a href="https://github.com/redis-performance/ffc-agent-workspace">ffc-agent-workspace</a>: around <a href="https://github.com/kolemannix/ffc.h">ffc.h</a>.</li>
+          <li><a href="https://github.com/redis-performance/t-digest-agent-workspace">t-digest-agent-workspace</a>: around <a href="https://github.com/RedisBloom/t-digest-c">t-digest-c</a>.</li>
+        </ul>
+        <h3>Need help?</h3>
+        <p>Reply to the email that brought you here, any time.</p>
+      </div>
+    </div>
+    <div class="wrap"><table>
+      <tr><th>Tools the workspaces use</th><th>What we use it for</th></tr>
+      <tr><td><a href="https://github.com/redis-performance/topdown-profiler">topdown-profiler</a></td><td>Collects, stores and compares top-down breakdowns (Intel, AMD Zen, Arm Neoverse; native profiles on Apple silicon). It is the <code>topdown</code> MCP server on your machine and the shared server behind <code>topdown-shared</code>.</td></tr>
+      <tr><td><a href="https://github.com/usamahz/cpu-performance-engineering">cpu-performance-engineering</a></td><td>A reading list of primary sources on CPU performance, with runnable benchmarks. It is the <code>cpu-perf</code> MCP server: the agent looks things up there before it claims them.</td></tr>
+      <tr><td><a href="https://github.com/grafana/pyroscope">Pyroscope</a></td><td>The profile server: sampling profiles and flame graphs, ours and yours. The workspaces talk to it through <code>scripts/pyroscope.py</code> and the <code>pyroscope</code> MCP server.</td></tr>
+      <tr><td><code>perf</code></td><td>The Linux profiler under both: sampling profiles and hardware counters.</td></tr>
+      <tr><td><a href="https://github.com/astral-sh/uv">uv</a></td><td>Runs the MCP servers at pinned versions, without installing anything into your system.</td></tr>
+    </table></div>
+    <div class="wrap"><table>
+      <tr><th>Also ours: benchmark tooling we own and maintain</th><th>What it is</th></tr>
+      <tr><td><a href="https://github.com/redis/redis-benchmarks-specification">redis/redis-benchmarks-specification</a></td><td>The benchmark definitions for Redis, and the tooling that triggers them and compares results. The agents in the talk treat it as read-only.</td></tr>
+      <tr><td><a href="https://github.com/redis/memtier_benchmark">redis/memtier_benchmark</a></td><td>Load generation and benchmarking for Redis and Memcached.</td></tr>
+      <tr><td><a href="https://github.com/redis/vector-db-benchmark">redis/vector-db-benchmark</a></td><td>Benchmarks for vector search engines, Redis among them.</td></tr>
+      <tr><td><a href="https://github.com/redis-performance/redisbench-admin">redisbench-admin</a></td><td>Benchmark automation and result management.</td></tr>
+      <tr><td><a href="https://github.com/redis-performance/go-ycsb">go-ycsb</a>, <a href="https://github.com/redis-performance/redis-benchmark-go">redis-benchmark-go</a>, <a href="https://github.com/redis-performance/pubsub-sub-bench">pubsub-sub-bench</a></td><td>Workload generators: YCSB in Go, a redis-benchmark with rate limiting and client-side caching, and a Pub/Sub subscriber benchmark.</td></tr>
+      <tr><td><a href="https://github.com/redis-performance">github.com/redis-performance</a></td><td>Everything else of ours. Any of these is a fair pick for challenge 2.</td></tr>
+    </table></div>
+    </div>
+  </section>
+  <section class="band" id="ground" aria-labelledby="h-pick">
+    <div class="band-head">
+    <p class="idx">03</p>
     <h2 id="h-pick">Pick your base project</h2>
-    <p>Challenge 1 runs on one of three base projects: HdrHistogram_c (hdr), ffc or t-digest-c. Each has an agent workspace of ours around it: a repository with the project, its benchmarks, the correctness gate and the agent rules. Pick one. Fork its workspace on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate. On a fresh machine, install the tools in step 03 before you run it.</p>
+    <p>Challenge 1 runs on one of three base projects: HdrHistogram_c (hdr), ffc or t-digest-c. Each has an agent workspace of ours around it: a repository with the project, its benchmarks, the correctness gate and the agent rules. Pick one. Fork its workspace on GitHub first if you can, and clone your fork; the command below clones ours, builds it and runs the correctness gate. On a fresh machine, install the tools in step 04 before you run it.</p>
     </div>
     <div class="band-body">
     <div class="pick" role="group" aria-label="Base project">
@@ -378,7 +431,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
 
   <section class="band" id="setup" aria-labelledby="h-setup">
     <div class="band-head">
-    <p class="idx">03</p>
+    <p class="idx">04</p>
     <h2 id="h-setup">Set up your machine</h2>
     <p>These steps are validated on Ubuntu 24.04 only, for all three workspaces. Do them in order.</p>
     </div>
@@ -386,14 +439,14 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="note">
       <p><strong>On macOS or Windows?</strong> The commands below are for Ubuntu. Ask your agent to work out the equivalent for your system (packages, compiler, profiler) and check what it does. That is part of the exercise, not a detour. Write down what you had to change: it goes in your executive summary.</p>
       <p><strong><code>perf</code> and our top-down breakdown are Linux only.</strong> We do not expect them on macOS or Windows. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>) and skip the top-down breakdown as the workspaces define it. On Windows, WSL 2 runs the build and the gate, but it usually has no hardware counters either. In both cases record which profiler you used and why nothing was pushed (step 3 of challenge 1). Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
-      <p><strong>A good bonus:</strong> make the top-down step work on macOS or Windows. Our <a href="https://github.com/redis-performance/topdown-profiler">topdown-profiler</a> has a <code>topdown apple</code> command for Apple silicon, with Apple's own bottleneck categories, but the workspaces and their baselines do not use it yet, and there is nothing for Windows. This can be your challenge 2 (step 06).</p>
+      <p><strong>A good bonus:</strong> make the top-down step work on macOS or Windows. Our <a href="https://github.com/redis-performance/topdown-profiler">topdown-profiler</a> has a <code>topdown apple</code> command for Apple silicon, with Apple's own bottleneck categories, but the workspaces and their baselines do not use it yet, and there is nothing for Windows. This can be your challenge 2 (step 07).</p>
     </div>
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
         <div class="term"><header><span>Ubuntu or Debian</span></header><pre>sudo apt-get update
 sudo apt-get install -y git build-essential clang cmake python3 curl ca-certificates zlib1g-dev
 curl -LsSf https://astral.sh/uv/install.sh | sh   <span class="c"># then open a new shell</span></pre></div>
-        <p class="muted">Then run the start command for your workspace (step 02). Expect: hdr "100% tests passed, 0 tests failed out of 6"; ffc ends with <code>./out/test_int_runner</code> and exit code 0; t-digest "GATE PASSED (base)".</p></li>
+        <p class="muted">Then run the start command for your workspace (step 03). Expect: hdr "100% tests passed, 0 tests failed out of 6"; ffc ends with <code>./out/test_int_runner</code> and exit code 0; t-digest "GATE PASSED (base)".</p></li>
       <li><p><strong>Allow profiling, on Linux, if you have root.</strong> Ubuntu ships a setting that refuses <code>perf</code>. Without root, skip this: step 3 of challenge 1 says what to record instead.</p>
         <div class="term"><header><span>until the next boot</span></header><pre>sudo apt-get install -y linux-tools-common linux-tools-$(uname -r)
 cat /proc/sys/kernel/perf_event_paranoid          <span class="c"># 3 or 4 refuses perf</span>
@@ -404,7 +457,7 @@ sudo sysctl kernel.perf_event_paranoid=1</pre></div></li>
 
   <section class="band" id="connect" aria-labelledby="h-connect">
     <div class="band-head">
-    <p class="idx">04</p>
+    <p class="idx">05</p>
     <h2 id="h-connect">Connect your agent</h2>
     <p>Four MCP servers do the work. Two run on your machine: <code>cpu-perf</code>, a performance-engineering reference library, and <code>topdown</code>, which collects top-down breakdowns. Two are ours: <code>topdown-shared</code>, with the baseline runs, and <code>pyroscope</code>, for sampling profiles.</p>
     </div>
@@ -505,14 +558,14 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
 
   <section class="band" id="challenge-1" aria-labelledby="h-c1">
     <div class="band-head">
-    <p class="idx">05</p>
+    <p class="idx">06</p>
     <h2 id="h-c1">Challenge 1 <span class="muted">· required</span></h2>
     <p>One of our three workspaces, one experiment taken through the whole loop, and evidence for every step. Time budget: about 4 hours of working time. Nothing is timed.</p>
     </div>
     <div class="band-body">
     <div class="goal"><p class="idx">The goal of challenge 1</p><p>Prove you can run our optimization loop end to end. In one of our three workspaces, take at least one experiment from idea to verdict, and back every step with a measurement.</p></div>
     <div class="brief">
-      <div><p class="idx">What you do</p><p>In the workspace you picked (step 02), take <strong>at least one experiment</strong> from idea to verdict, following the optimization loop at the top of this page. More than one is welcome; each gets its own folder and its own verdict.</p></div>
+      <div><p class="idx">What you do</p><p>In the workspace you picked (step 03), take <strong>at least one experiment</strong> from idea to verdict, following the optimization loop at the top of this page. More than one is welcome; each gets its own folder and its own verdict.</p></div>
       <div><p class="idx">What counts as done</p><p>Every step below leaves <strong>empirical evidence</strong> in your repository: the exact command, its output, and the numbers. A claim without the run behind it does not count.</p></div>
       <div><p class="idx">What a good result is</p><p>A verdict you can defend: ACCEPT, REJECT or PARK. "No effect, and here is the measurement that shows it" is a full result. A speed-up inside your noise floor is not.</p></div>
     </div>
@@ -521,7 +574,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     <ol class="todo">
       <li><label class="pennant"><input type="checkbox" id="flag-1"><span>1</span></label>
         <div><h3>Pass the gate on unchanged code</h3>
-        <p>Clone, build, and pass the correctness gate before you time or change anything. The start command in step 02 does this. Your agent must not be able to edit the benchmark or the gate.</p>
+        <p>Clone, build, and pass the correctness gate before you time or change anything. The start command in step 03 does this. Your agent must not be able to edit the benchmark or the gate.</p>
         <p class="proof"><strong>Evidence:</strong> the gate command and its output, saved in your experiment folder.</p></div></li>
       <li><label class="pennant"><input type="checkbox" id="flag-2"><span>2</span></label>
         <div><h3>Measure your noise floor</h3>
@@ -556,7 +609,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
 
   <section class="band" id="challenge-2" aria-labelledby="h-c2">
     <div class="band-head">
-    <p class="idx">06</p>
+    <p class="idx">07</p>
     <h2 id="h-c2">Challenge 2 <span class="muted">· bonus</span></h2>
     <p>The same loop, on a Redis-related project or library you choose, in a workspace you build. Time budget: about 6 more hours. Do challenge 1 first.</p>
     </div>
@@ -564,7 +617,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     <div class="goal"><p class="idx">The goal of challenge 2</p><p>Prove you can take the same loop somewhere new. Build an agent workspace for a Redis-related project or library you choose, and take at least one experiment through it, with the same evidence.</p></div>
     <div class="brief">
       <div><p class="idx">What you do</p><p>Pick a Redis-related project or library and build an agent workspace for it from scratch. Then take <strong>at least one experiment</strong> through the same six steps as in challenge 1, with the same evidence.</p></div>
-      <div><p class="idx">What you can pick</p><p>The sky is the limit. A benchmark client (memtier_benchmark, redis-benchmark), a Redis client (hiredis, redis-py, go-redis, Jedis, lettuce), a library Redis or its tools depend on (jemalloc, Lua, libevent), a Redis module, or Redis itself. One of our own tools counts too: for example, making the top-down step of a workspace work on macOS or Windows (see step 03, and topdown-profiler in step 08). For a tool like that, the evidence is what it measures on your machine, set beside a Linux run of the same benchmark. Say in your summary why you chose it.</p></div>
+      <div><p class="idx">What you can pick</p><p>The sky is the limit. A benchmark client (memtier_benchmark, redis-benchmark), a Redis client (hiredis, redis-py, go-redis, Jedis, lettuce), a library Redis or its tools depend on (jemalloc, Lua, libevent), a Redis module, or Redis itself. One of our own tools counts too: for example, making the top-down step of a workspace work on macOS or Windows (see step 04, and topdown-profiler in step 02). For a tool like that, the evidence is what it measures on your machine, set beside a Linux run of the same benchmark. Say in your summary why you chose it.</p></div>
       <div><p class="idx">How it counts</p><p>It can only add to your result. It can lift a borderline challenge 1; it cannot replace it or rescue a failed one.</p></div>
     </div>
     <p>There is no one-liner here: building the workspace is the challenge. Borrow freely from ours.</p>
@@ -577,7 +630,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
 git clone --recurse-submodules https://github.com/redis-performance/hdr-agent-workspace.git</pre></div>
     <ul>
       <li><strong>Steps 1 to 6 of challenge 1 apply,</strong> with two differences. In step 1 there is no start command: your own build and gate commands take its place. In step 3 you compare against a baseline you collect yourself, and pushing to our profile server and our shared top-down server is optional.</li>
-      <li><strong>Connecting your agent:</strong> use option B in step 04.</li>
+      <li><strong>Connecting your agent:</strong> use option B in step 05.</li>
       <li><strong>A pull request is optional.</strong> You may open a draft pull request against the project you worked on, or any Redis performance-related repository. It earns no extra points, and it is public under your GitHub name, so it is your call. Outside the <code>redis-performance</code> organisation, open one only for a result that is clear of your noise floor.</li>
     </ul>
     <div id="submit-2"></div>
@@ -648,7 +701,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
 
   <section class="band" id="scoring" aria-labelledby="h-score">
     <div class="band-head">
-    <p class="idx">07</p>
+    <p class="idx">08</p>
     <h2 id="h-score">How it is scored</h2>
     <p>Seven dimensions, each 1 to 4, on challenge 1. To pass: an average of 3 or more, and nothing below 2. Challenge 2 can lift a borderline result; it cannot rescue a failed one. You have one week. The time budgets say how much working time we expect, at your own pace: nothing on this page times you.</p>
     </div>
@@ -682,39 +735,6 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
     </div>
     </div>
   </section>
-  <section class="band" id="background" aria-labelledby="h-bg">
-    <div class="band-head">
-    <p class="idx">08</p>
-    <h2 id="h-bg">Our talks, and the tools we use</h2>
-    <p>Nothing here is secret. We presented this way of working at two conferences in 2026, and the tools are open source. Read and watch as much as you like before you start.</p>
-    </div>
-    <div class="band-body">
-    <div class="cols">
-      <div>
-        <h3>The talks</h3>
-        <p><a href="https://p99conf.io/session/give-the-agent-a-cluster-effective-ai-for-performance-engineering-at-scale/">Give the Agent a Cluster: Effective AI for Performance Engineering at Scale</a>, P99 CONF 2026, 28 minutes. What happens when an agent gets performance profiles through MCP servers, machines for controlled experiments and a budget to iterate. <a href="https://www.youtube.com/watch?v=E0qYgZGGsRE">Watch the recording on YouTube</a>.</p>
-        <p>Give the Agents a Cluster, <a href="https://devopsproeurope.eu/devops-pro-europe-2026/">DevOps Pro Europe 2026</a>, Vilnius, May 2026. The same work, presented earlier in the year. No public recording that we know of.</p>
-      </div>
-      <div>
-        <h3>The workspaces</h3>
-        <ul>
-          <li><a href="https://github.com/redis-performance/hdr-agent-workspace">hdr-agent-workspace</a>: around <a href="https://github.com/HdrHistogram/HdrHistogram_c">HdrHistogram_c</a>.</li>
-          <li><a href="https://github.com/redis-performance/ffc-agent-workspace">ffc-agent-workspace</a>: around <a href="https://github.com/kolemannix/ffc.h">ffc.h</a>.</li>
-          <li><a href="https://github.com/redis-performance/t-digest-agent-workspace">t-digest-agent-workspace</a>: around <a href="https://github.com/RedisBloom/t-digest-c">t-digest-c</a>.</li>
-          <li>Everything else of ours: <a href="https://github.com/redis-performance">github.com/redis-performance</a>.</li>
-        </ul>
-      </div>
-    </div>
-    <div class="wrap"><table>
-      <tr><th>Tool</th><th>What we use it for</th></tr>
-      <tr><td><a href="https://github.com/redis-performance/topdown-profiler">topdown-profiler</a></td><td>Collects, stores and compares top-down breakdowns (Intel, AMD Zen, Arm Neoverse; native profiles on Apple silicon). It is the <code>topdown</code> MCP server on your machine and the shared server behind <code>topdown-shared</code>.</td></tr>
-      <tr><td><a href="https://github.com/usamahz/cpu-performance-engineering">cpu-performance-engineering</a></td><td>A reading list of primary sources on CPU performance, with runnable benchmarks. It is the <code>cpu-perf</code> MCP server: the agent looks things up there before it claims them.</td></tr>
-      <tr><td><a href="https://github.com/grafana/pyroscope">Pyroscope</a></td><td>The profile server: sampling profiles and flame graphs, ours and yours. The workspaces talk to it through <code>scripts/pyroscope.py</code> and the <code>pyroscope</code> MCP server.</td></tr>
-      <tr><td><code>perf</code></td><td>The Linux profiler under both: sampling profiles and hardware counters.</td></tr>
-      <tr><td><a href="https://github.com/astral-sh/uv">uv</a></td><td>Runs the MCP servers at pinned versions, without installing anything into your system.</td></tr>
-    </table></div>
-    </div>
-  </section>
 </main>
 </div>
 
@@ -728,13 +748,13 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
   var WS = {
     hdr: { what: 'HdrHistogram_c: latency histogram recording and percentile queries', cap: 'about 4 hours', file: 'hdr-agent-workspace',
       cmd: start('hdr-agent-workspace', ['COMPILER=gcc scripts/build-bench.sh', 'ctest --test-dir HdrHistogram_c/build/gcc --output-on-failure']),
-      next: 'Builds the benchmark drivers and runs the gate (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' },
+      next: 'Builds the benchmark drivers and runs the gate (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 04 installed first. Then connect your agent (step 05) and start challenge 1 (step 06).' },
     ffc: { what: 'ffc: a C float parser, measured inside a number-parsing harness', cap: 'about 4 hours', file: 'ffc-agent-workspace',
       cmd: start('ffc-agent-workspace', ['scripts/build-bench.sh', 'make -C ffc test']),
-      next: 'Patches and verifies the harness, builds it, and runs the first gate stage (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' },
+      next: 'Patches and verifies the harness, builds it, and runs the first gate stage (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 04 installed first. Then connect your agent (step 05) and start challenge 1 (step 06).' },
     tdigest: { what: 't-digest-c: quantile sketches, seven benchmark families', cap: 'about 4 hours', file: 't-digest-agent-workspace',
       cmd: start('t-digest-agent-workspace', ['FUZZ=1 scripts/perf-gate.sh base', 'scripts/perf-build.sh base']),
-      next: 'Runs the gate on unchanged code and builds the baseline (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 03 installed first. Then connect your agent (step 04) and start challenge 1 (step 05).' }
+      next: 'Runs the gate on unchanged code and builds the baseline (step 1 of challenge 1). Then open docs/PARTICIPANTS.md. It needs the tools from step 04 installed first. Then connect your agent (step 05) and start challenge 1 (step 06).' }
   };
   // The two places to hand in are built from one template. Challenge 1 uses the routes repo, summary and
   // upload/<name>; challenge 2 the same with the suffix 2.
@@ -1064,7 +1084,7 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
       document.getElementById('shell').classList.add('authed');
       document.getElementById('rail-auth-text').textContent = 'Signed in as ' + me.user;
       document.getElementById('hero-cta').textContent = 'Signed in as ' + me.user;
-      document.getElementById('hero-auth').textContent = 'Next: pick your base project (step 02).';
+      document.getElementById('hero-auth').textContent = 'Next: pick your base project (step 03).';
       loadLive(password);
       SUBMIT.forEach(function (c) { c.signedIn(me); });
       msg.textContent = 'Signed in as ' + me.user + '. Your login' + (me.openai_api_key || me.anthropic_api_key ? ' and your API key' + (me.openai_api_key && me.anthropic_api_key ? 's' : '') + ' are' : ' is') + ' now in every command below' + (me.openai_api_key || me.anthropic_api_key ? '' : '; no API key is attached to this login yet') + '. Valid until the end of ' + me.expires + ' (UTC).';
