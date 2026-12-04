@@ -12,7 +12,7 @@
    into a narrow heading cell and a wide working cell. Monochrome, one accent, square corners. */
 :root {
   --bg: #ffffff; --surface: #f6f6f5; --ink: #0d0d0d; --muted: #6a6a6a; --line: #dedede;
-  --mark: #2b44ff; --mark-ink: #ffffff; --done: #0d0d0d; --done-ink: #ffffff; --no: #c62a1b;
+  --mark: #2b44ff; --mark-ink: #ffffff; --done: #0d0d0d; --done-ink: #ffffff; --no: #c62a1b; --lock: #b45309; --lock-ink: #ffffff;
   --code-bg: #0d0d0d; --code-ink: #f1f1f1; --code-dim: #8f8f8f; --code-line: #2a2a2a; --code-mark: #a9b4ff;
   --display: Inter, "Segoe UI", system-ui, sans-serif;
   --body: Inter, "Segoe UI", system-ui, sans-serif;
@@ -20,11 +20,11 @@
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   --bg: #0a0a0a; --surface: #131313; --ink: #f2f2f2; --muted: #8f8f8f; --line: #272727;
-  --mark: #7f90ff; --mark-ink: #0a0a0a; --done: #f2f2f2; --done-ink: #0a0a0a; --no: #ff7a6b;
+  --mark: #7f90ff; --mark-ink: #0a0a0a; --done: #f2f2f2; --done-ink: #0a0a0a; --no: #ff7a6b; --lock: #f5b453; --lock-ink: #0a0a0a;
   --code-bg: #131313; --code-ink: #ededed; --code-dim: #7b7b7b; --code-line: #272727; --code-mark: #a9b4ff; color-scheme: dark } }
 :root[data-theme="dark"] {
   --bg: #0a0a0a; --surface: #131313; --ink: #f2f2f2; --muted: #8f8f8f; --line: #272727;
-  --mark: #7f90ff; --mark-ink: #0a0a0a; --done: #f2f2f2; --done-ink: #0a0a0a; --no: #ff7a6b;
+  --mark: #7f90ff; --mark-ink: #0a0a0a; --done: #f2f2f2; --done-ink: #0a0a0a; --no: #ff7a6b; --lock: #f5b453; --lock-ink: #0a0a0a;
   --code-bg: #131313; --code-ink: #ededed; --code-dim: #7b7b7b; --code-line: #272727; --code-mark: #a9b4ff; color-scheme: dark }
 
 body { background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); -webkit-font-smoothing: antialiased; }
@@ -100,8 +100,14 @@ code { font: 0.86em var(--mono); background: var(--surface); border: 1px solid v
 .term [data-fill]:not(.filled) { color: var(--code-mark); border-bottom: 1px dashed var(--code-mark); }
 .term .c.filled, .term span.filled { color: var(--code-ink); border-bottom: 0; }
 .note { border-left: 3px solid var(--ink); background: var(--surface); padding: 0.9rem 1.1rem; max-width: 62rem; font-size: 0.95rem; }
-.needs-login { border: 1px dashed var(--mark); padding: 0.8rem 1rem; font-size: 0.92rem; max-width: 62rem; }
+.needs-login { border: 1px solid var(--lock); border-left-width: 4px; background: color-mix(in srgb, var(--lock) 9%, var(--bg)); padding: 0.8rem 1rem; font-size: 0.92rem; max-width: 62rem; }
 .authed .needs-login { display: none; }
+/* Signed out is amber, signed in is the accent: the bar on top, the sign-in box and every "not signed in" note. */
+.lockbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 6; margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1rem; background: var(--lock); color: var(--lock-ink); padding: 0.55rem clamp(1.25rem, 2.5vw, 2.5rem); font-size: 0.9rem; }
+.lockbar a { color: inherit; font-weight: 600; }
+.authed .lockbar, .shell.authed .signin .only-out, .shell:not(.authed) .signin .only-in { display: none; }
+.shell:not(.authed) .rail .dot { background: var(--lock); border-color: var(--lock); }
+.shell:not(.authed) .rail .auth { color: var(--ink); }
 .cta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.2rem; }
 .cta { display: inline-block; font: 500 0.95rem var(--body); color: var(--mark-ink); background: var(--mark); padding: 0.75rem 1.4rem; text-decoration: none; }
 .authed .cta { background: transparent; color: var(--ink); border: 1px solid var(--line); }
@@ -160,6 +166,14 @@ code { font: 0.86em var(--mono); background: var(--surface); border: 1px solid v
 .signin input { font: 0.92rem var(--mono); color: var(--ink); background: var(--bg); border: 1px solid var(--line); padding: 0.55rem 0.65rem; min-width: 0; width: 100%; box-sizing: border-box; }
 .signin button, .act { font: 500 0.88rem var(--body); color: var(--bg); background: var(--ink); border: 1px solid var(--ink); padding: 0.6rem 1.2rem; cursor: pointer; }
 .signin p { flex: 1 1 100%; min-width: 0; }
+.signin { border: 2px solid var(--lock); background: color-mix(in srgb, var(--lock) 9%, var(--bg)); }
+.signin button { background: var(--lock); border-color: var(--lock); color: var(--lock-ink); }
+.authed .signin { border-color: var(--mark); background: var(--surface); }
+.authed .signin button { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+.signin .gate { flex: 1 1 100%; min-width: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.signin .gate ul { margin: 0; padding-left: 1.2rem; display: flex; flex-direction: column; gap: 0.25rem; font-size: 0.95rem; }
+.signin .state { display: inline-block; margin-right: 0.5rem; }
+.state.locked { background: var(--lock); color: var(--lock-ink); }
 .act:disabled, .signin button:disabled { opacity: 0.4; cursor: not-allowed; }
 button.quiet { font: 500 0.78rem var(--body); color: var(--ink); background: transparent; border: 1px solid var(--line); padding: 0.2rem 0.7rem; cursor: pointer; }
 
@@ -245,6 +259,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
   <p class="foot">Questions, any time:<br>reply to the email that brought you here</p>
 </nav>
 <main>
+  <p class="lockbar" role="status"><strong>Locked · not signed in.</strong><span>Your API key, your commands and the hand-in forms appear only after you sign in.</span><a href="#signin">Sign in (step 01)</a></p>
   <section class="hero" id="goal">
     <div class="hero-text">
     <p class="eyebrow">Redis performance · agent workspace exercise</p>
@@ -313,10 +328,23 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     </div>
     <div class="band-body">
     <form class="signin" id="signin-form" autocomplete="off">
+      <div class="gate only-out">
+        <p><span class="state locked">Locked</span><strong>You are not signed in, so you see only the public part of this page.</strong></p>
+        <p>Sign in to get the rest:</p>
+        <ul>
+          <li>your API key;</li>
+          <li>every command with your own user, password and key filled in, ready to copy;</li>
+          <li>a live check of your connection to our two servers, with real data;</li>
+          <li>the two hand-in forms: repository link, executive summary and transcripts.</li>
+        </ul>
+      </div>
+      <div class="gate only-in">
+        <p><span class="state">Unlocked</span><strong>You are signed in. The page now shows your values everywhere.</strong></p>
+      </div>
       <label>User <input type="text" id="signin-user" name="user" placeholder="c-yourname" autocapitalize="none" spellcheck="false" required></label>
       <label>Password <input type="password" id="signin-password" name="password" required></label>
       <button type="submit" id="signin-button">Sign in</button>
-      <p class="muted" id="signin-msg" aria-live="polite">Your API key, user name and password are then filled into every command on this page, ready to copy. They stay in this tab and are gone when you close it.</p>
+      <p class="muted" id="signin-msg" aria-live="polite">Use the user name and password we sent you. Your values stay in this tab and are gone when you close it.</p>
     </form>
     <div class="live" id="live" hidden>
       <h3>You are in. Connection check and live data, with your login</h3>
