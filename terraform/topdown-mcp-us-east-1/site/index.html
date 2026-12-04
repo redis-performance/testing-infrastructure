@@ -240,6 +240,7 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <li><a href="#challenge-1"><span>05</span>Challenge 1 · required</a></li>
     <li><a href="#challenge-2"><span>06</span>Challenge 2 · bonus</a></li>
     <li><a href="#scoring"><span>07</span>Scoring</a></li>
+    <li><a href="#background"><span>08</span>Talk and tools</a></li>
   </ol>
   <p class="foot">Questions, any time:<br>reply to the email that brought you here</p>
 </nav>
@@ -384,7 +385,8 @@ th { font: 500 0.68rem var(--mono); letter-spacing: 0.1em; text-transform: upper
     <div class="band-body">
     <div class="note">
       <p><strong>On macOS or Windows?</strong> The commands below are for Ubuntu. Ask your agent to work out the equivalent for your system (packages, compiler, profiler) and check what it does. That is part of the exercise, not a detour. Write down what you had to change: it goes in your executive summary.</p>
-      <p><strong><code>perf</code> and our top-down breakdown are Linux only.</strong> We do not expect them on macOS or Windows. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>) and skip the top-down breakdown. On Windows, WSL 2 runs the build and the gate, but it usually has no hardware counters either. In both cases record which profiler you used and why nothing was pushed (step 3 of challenge 1). Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
+      <p><strong><code>perf</code> and our top-down breakdown are Linux only.</strong> We do not expect them on macOS or Windows. Use the sampling profiler your system has (on macOS, Instruments or <code>sample</code>) and skip the top-down breakdown as the workspaces define it. On Windows, WSL 2 runs the build and the gate, but it usually has no hardware counters either. In both cases record which profiler you used and why nothing was pushed (step 3 of challenge 1).</p>
+      <p><strong>A good bonus:</strong> make the top-down step work on macOS or Windows. Our <a href="https://github.com/redis-performance/topdown-profiler">topdown-profiler</a> has a <code>topdown apple</code> command for Apple silicon, with Apple's own bottleneck categories, but the workspaces and their baselines do not use it yet, and there is nothing for Windows. This can be your challenge 2 (step 06). Without hardware counters the strongest verdict the loop allows is PARK (<code>AGENTS.md</code>), and that is accepted.</p>
     </div>
     <ol class="steps">
       <li><p><strong>Prepare the machine.</strong> The compilers, CMake, zlib (the hdr build needs it) and <code>uv</code>, which runs the MCP servers.</p>
@@ -562,7 +564,7 @@ export TOPDOWN_SHARED_AUTH="Basic $(printf %s '<span class="c" data-fill="user">
     <div class="goal"><p class="idx">The goal of challenge 2</p><p>Prove you can take the same loop somewhere new. Build an agent workspace for a Redis-related project or library you choose, and take at least one experiment through it, with the same evidence.</p></div>
     <div class="brief">
       <div><p class="idx">What you do</p><p>Pick a Redis-related project or library and build an agent workspace for it from scratch. Then take <strong>at least one experiment</strong> through the same six steps as in challenge 1, with the same evidence.</p></div>
-      <div><p class="idx">What you can pick</p><p>The sky is the limit. A benchmark client (memtier_benchmark, redis-benchmark), a Redis client (hiredis, redis-py, go-redis, Jedis, lettuce), a library Redis or its tools depend on (jemalloc, Lua, libevent), a Redis module, or Redis itself. Say in your summary why you chose it.</p></div>
+      <div><p class="idx">What you can pick</p><p>The sky is the limit. A benchmark client (memtier_benchmark, redis-benchmark), a Redis client (hiredis, redis-py, go-redis, Jedis, lettuce), a library Redis or its tools depend on (jemalloc, Lua, libevent), a Redis module, or Redis itself. One of our own tools counts too: for example, making the top-down step of a workspace work on macOS or Windows (see step 03 and the tools in step 08). Say in your summary why you chose it.</p></div>
       <div><p class="idx">How it counts</p><p>It can only add to your result. It can lift a borderline challenge 1; it cannot replace it or rescue a failed one.</p></div>
     </div>
     <p>There is no one-liner here: building the workspace is the challenge. Borrow freely from ours.</p>
@@ -678,6 +680,38 @@ curl -fsS -u '<span class="c" data-fill="user">&lt;user&gt;</span>:<span class="
         <p>You walk us through the work. Expect "why do you believe this number?", "what would make it wrong?" and "what did the log tell you not to try?".</p>
       </div>
     </div>
+    </div>
+  </section>
+  <section class="band" id="background" aria-labelledby="h-bg">
+    <div class="band-head">
+    <p class="idx">08</p>
+    <h2 id="h-bg">Our talk, and the tools we use</h2>
+    <p>Nothing here is secret. We have presented this way of working in public, and the tools are open source. Read and watch as much as you like before you start.</p>
+    </div>
+    <div class="band-body">
+    <div class="cols">
+      <div>
+        <h3>The talk</h3>
+        <p><a href="https://p99conf.io/session/give-the-agent-a-cluster-effective-ai-for-performance-engineering-at-scale/">Give the Agent a Cluster: Effective AI for Performance Engineering at Scale</a>, P99 CONF 2026, 28 minutes. What happens when an agent gets performance profiles through MCP servers, machines for controlled experiments and a budget to iterate. The recording is on the session page, free after registration.</p>
+      </div>
+      <div>
+        <h3>The workspaces</h3>
+        <ul>
+          <li><a href="https://github.com/redis-performance/hdr-agent-workspace">hdr-agent-workspace</a>: around <a href="https://github.com/HdrHistogram/HdrHistogram_c">HdrHistogram_c</a>.</li>
+          <li><a href="https://github.com/redis-performance/ffc-agent-workspace">ffc-agent-workspace</a>: around <a href="https://github.com/kolemannix/ffc.h">ffc.h</a>.</li>
+          <li><a href="https://github.com/redis-performance/t-digest-agent-workspace">t-digest-agent-workspace</a>: around <a href="https://github.com/RedisBloom/t-digest-c">t-digest-c</a>.</li>
+          <li>Everything else of ours: <a href="https://github.com/redis-performance">github.com/redis-performance</a>.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="wrap"><table>
+      <tr><th>Tool</th><th>What we use it for</th></tr>
+      <tr><td><a href="https://github.com/redis-performance/topdown-profiler">topdown-profiler</a></td><td>Collects, stores and compares top-down breakdowns (Intel, AMD Zen, Arm Neoverse; native profiles on Apple silicon). It is the <code>topdown</code> MCP server on your machine and the shared server behind <code>topdown-shared</code>.</td></tr>
+      <tr><td><a href="https://github.com/usamahz/cpu-performance-engineering">cpu-performance-engineering</a></td><td>A reading list of primary sources on CPU performance, with runnable benchmarks. It is the <code>cpu-perf</code> MCP server: the agent looks things up there before it claims them.</td></tr>
+      <tr><td><a href="https://github.com/grafana/pyroscope">Pyroscope</a></td><td>The profile server: sampling profiles and flame graphs, ours and yours. The workspaces talk to it through <code>scripts/pyroscope.py</code> and the <code>pyroscope</code> MCP server.</td></tr>
+      <tr><td><code>perf</code></td><td>The Linux profiler under both: sampling profiles and hardware counters.</td></tr>
+      <tr><td><a href="https://github.com/astral-sh/uv">uv</a></td><td>Runs the MCP servers at pinned versions, without installing anything into your system.</td></tr>
+    </table></div>
     </div>
   </section>
 </main>
